@@ -26,3 +26,4 @@ dist-ssr
 # generated QA output / art previews
 tests/output/
 tools/art/preview/
+tests/qa-run.log

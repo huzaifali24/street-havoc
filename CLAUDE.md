@@ -42,6 +42,25 @@ tablet target.
 3. `docs/TESTING.md` — what to test and how to verify it, screenshot
    procedure, end-of-session report format.
 
+## Active milestone
+**Priority right now: `docs/CHARACTER_REDESIGN.md`.** The fighters read as
+a bare ball-and-stick rig, not designed characters ("too basic," user
+feedback). Fix that first — it's a silhouette/costume redesign in
+`tools/art/painter-fighters.js`, staying procedural, not a switch to
+hand-drawn art. Read that doc before touching anything.
+
+The `docs/ART_DIRECTION.md` presentation-layer work (VS screen, round
+banner, combo counter, win quotes, crowd silhouette) is already
+implemented but uncommitted and not fully verified — one QA check fails
+because `assets/REQUIRED_ASSETS.md` wasn't updated for the new VFX/portrait
+files it added. Fix that doc drift and get back to 186/186 passing
+*before* or alongside the character redesign, whichever is cleaner, then
+commit both together once verified.
+
+Do not start real-device testing, Capacitor packaging, audio/sound, new
+gameplay systems (blocking, meter, throws), or roster/stage expansion yet
+— those are queued for after the characters are fixed, on request.
+
 ## Current status
 Milestone 1 vertical slice built (Scrapyard Docks at Dusk, Kessa vs Brom, best-of-3,
 CPU stub, touch + keyboard). **All art is procedurally generated placeholder art.**

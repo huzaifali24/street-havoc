@@ -8,7 +8,7 @@ export const KESSA: FighterConfig = {
   maxHp: 950,
   walkFwd: 3.6,
   walkBack: 3.0,
-  jump: { vy: 18, vx: 4.8, gUp: 0.9, gApex: 0.35, gDown: 1.4, apexWindow: 2.5, landTicks: 3, landDust: false },
+  jump: { vy: 18, vx: 4.8, gUp: 0.9, gApex: 0.35, gDown: 1.4, apexWindow: 2.5, landTicks: 3 },
   frame: { w: 128, h: 128, anchorX: 64, anchorY: 124, scale: 2 },
   anims: {
     idle: { frames: 6, ticks: [8, 7, 7, 8, 7, 7], loop: true },
@@ -37,7 +37,7 @@ export const KESSA: FighterConfig = {
       hitboxes: [null, null, null, { x: 30, y: -88, w: 32, h: 28 }, { x: 24, y: -108, w: 30, h: 34 }, null, null],
       damage: 95, weight: 'heavy', hitstun: 24, hitstop: 3, knockback: 13,
       advance: [0, 0, 1.2, 1.6, 0.8, 0, 0],
-      shake: 2,
+      shake: { px: 2, ticks: 3 },
     },
     special: {
       name: 'VOLT ARC',
@@ -46,7 +46,7 @@ export const KESSA: FighterConfig = {
       damage: 110, weight: 'heavy', hitstun: 26, hitstop: 3, knockback: 12,
       advance: [-0.6, 0, 0, 2.4, 1.0, 0, 0, 0],
       vfx: { key: 'vfx_volt_arc', onFrame: 3, dx: 18, dy: -70, frameTicks: 3 },
-      shake: 2,
+      shake: { px: 3, ticks: 3 },
     },
   },
   hurt: {
@@ -54,7 +54,11 @@ export const KESSA: FighterConfig = {
     heavy: { frames: [1, 2], stunScale: 1, pushScale: 1 },
     invulnTail: 8,
   },
-  hitSpark: 'vfx_hit_spark_volt',
+  hitSparks: { light: 'vfx_hit_spark_volt_small', heavy: 'vfx_hit_spark_volt' },
+  dust: { land: 'vfx_dust_small', step: 'vfx_dust_small', stepFrames: [1, 5] },
+  portrait: 'ui_portrait_kessa',
+  // cocky, playful
+  winQuotes: ['BLINK AND YOU MISSED IT.', 'TRY TO KEEP UP NEXT TIME!', 'WAS THAT IT? I WAS JUST WARMING UP.'],
   afterimages: ['heavy', 'special'],
   hudColor: 0x33ccf5,
 };

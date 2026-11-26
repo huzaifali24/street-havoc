@@ -72,6 +72,30 @@
     return c;
   }
 
+  // ---- 96x96 bust portraits (VS screen + health-bar chips), drawn from the same rigs ----
+  function drawPortrait(id) {
+    const F = SH.fighters[id], Pt = F.portrait;
+    const S = 96;
+    const [c, ctx] = SH.newCanvas(S, S);
+    // backdrop: three diagonal bands + a single colour streak (original, abstract)
+    ctx.fillStyle = Pt.back[0]; ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = Pt.back[1]; ctx.beginPath(); ctx.moveTo(0, S * 0.55); ctx.lineTo(S, S * 0.15); ctx.lineTo(S, S); ctx.lineTo(0, S); ctx.fill();
+    ctx.fillStyle = Pt.back[2]; ctx.beginPath(); ctx.moveTo(0, S * 0.85); ctx.lineTo(S, S * 0.45); ctx.lineTo(S, S); ctx.lineTo(0, S); ctx.fill();
+    ctx.fillStyle = Pt.streak; ctx.beginPath(); ctx.moveTo(0, S * 0.62); ctx.lineTo(S, S * 0.22); ctx.lineTo(S, S * 0.26); ctx.lineTo(0, S * 0.66); ctx.fill();
+    // character: grounded pose rendered at portrait zoom, framed on head + shoulders
+    const P = SH.ground(Pt.pose, F.dims); const J = SH.rig(P, F.dims);
+    const [fc, fctx] = SH.newCanvas(S, S);
+    fctx.setTransform(Pt.zoom, 0, 0, Pt.zoom, S * 0.5 - J.head.x * Pt.zoom, S * 0.36 - J.head.y * Pt.zoom);
+    F.draw(fctx, Pt.pose, 0);
+    fctx.setTransform(1, 0, 0, 1, 0, 0);
+    SH.quantize(fc, F.palette); SH.despeckle(fc);
+    ctx.drawImage(fc, 0, 0);
+    // frame
+    ctx.fillStyle = '#0a0814'; ctx.fillRect(0, 0, S, 2); ctx.fillRect(0, S - 2, S, 2); ctx.fillRect(0, 0, 2, S); ctx.fillRect(S - 2, 0, 2, S);
+    ctx.fillStyle = Pt.rim; ctx.fillRect(2, 2, S - 4, 1); ctx.fillRect(2, 2, 1, S - 4);
+    return c;
+  }
+
   // ---- entry points ----
   SH.renderAll = function (only) {
     const out = [];
@@ -86,6 +110,7 @@
     if (SH.vfx) for (const v of SH.vfx.list()) { if (only && !v.path.includes(only)) continue; push(v.path, v.render(), v.frames); }
     if (SH.stage) for (const s of SH.stage.list()) { if (only && !s.path.includes(only)) continue; push(s.path, s.render()); }
     push('ui/font_7x9.png', drawFont());
+    for (const id of Object.keys(SH.fighters)) push(`ui/portrait_${id}.png`, drawPortrait(id));
     return out;
   };
   SH.FONT_CHARSET = CHARSET;

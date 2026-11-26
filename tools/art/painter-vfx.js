@@ -26,28 +26,30 @@
   }
 
   // 48x48, 4 frames: small electric burst (Kessa hits)
-  function voltSpark(ctx, i) {
-    const c = V(24, 24), rnd = rng(11 + i);
-    const s = [1, 0.85, 0.6, 0.35][i];
+  function voltSpark(ctx, i, fw) {
+    const k = (fw || 48) / 48;
+    const c = V(24 * k, 24 * k), rnd = rng(11 + i);
+    const s = [1, 0.85, 0.6, 0.35][i] * k;
     if (i < 2) { ctx.fillStyle = KC.cyanS; fillCircle(ctx, c, 9 * s + 2); ctx.fillStyle = KC.cyanH; fillCircle(ctx, c, 7 * s); ctx.fillStyle = KC.white; fillCircle(ctx, c, 4.5 * s); }
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * Math.PI * 2 + i * 0.4;
-      const r0 = 4 + i * 4, r1 = r0 + 10 * s + 4;
+      const r0 = (4 + i * 4) * k, r1 = r0 + 10 * s + 4 * k;
       zig(ctx, add(c, V(Math.cos(a), Math.sin(a)), r0), add(c, V(Math.cos(a), Math.sin(a)), r1), 3, 2, rnd, i < 2 ? 1 : 0.7, k % 2 ? KC.yelH : KC.cyanH);
     }
   }
   // 48x48, 4 frames: ember impact burst (Brom hits)
-  function emberSpark(ctx, i) {
-    const c = V(24, 24), rnd = rng(31 + i);
-    const s = [1, 0.85, 0.6, 0.35][i];
+  function emberSpark(ctx, i, fw) {
+    const k = (fw || 48) / 48;
+    const c = V(24 * k, 24 * k), rnd = rng(31 + i);
+    const s = [1, 0.85, 0.6, 0.35][i] * k;
     if (i < 2) { ctx.fillStyle = BC.irH; fillCircle(ctx, c, 10 * s + 2); ctx.fillStyle = BC.ember; fillCircle(ctx, c, 8 * s); ctx.fillStyle = BC.emberH; fillCircle(ctx, c, 5 * s); }
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2 + 0.2;
-      const r0 = 5 + i * 5, r1 = r0 + 7 * s + 2;
+      const r0 = (5 + i * 5) * k, r1 = r0 + 7 * s + 2 * k;
       ctx.fillStyle = k % 2 ? BC.ember : BC.emberH;
       fillCapsule(ctx, add(c, V(Math.cos(a), Math.sin(a)), r0), add(c, V(Math.cos(a), Math.sin(a)), r1), 1.4 * s + 0.4, 0.5);
     }
-    for (let k = 0; k < 6; k++) { ctx.fillStyle = BC.emberH; const p = add(c, V(rnd() * 2 - 1, rnd() * 2 - 1), 8 + i * 5); ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); }
+    for (let k = 0; k < 6; k++) { ctx.fillStyle = BC.emberH; const p = add(c, V(rnd() * 2 - 1, rnd() * 2 - 1), (8 + i * 5) * k); ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); }
   }
   // 96x96, 5 frames: Volt Arc crescent. Origin = left-center (0, 48); arc spans forward.
   function voltArc(ctx, i) {
@@ -104,11 +106,12 @@
     }
   }
   // 64x32, 4 frames: landing dust puffs. Origin bottom-center.
-  function dust(ctx, i) {
+  function dust(ctx, i, fw) {
+    const k = (fw || 64) / 64;
     const rnd = rng(900 + i);
-    const spread = [8, 16, 22, 26][i], rad = [5, 6, 5, 3][i];
-    for (const dir of [-1, 1]) for (let k = 0; k < 3; k++) {
-      const p = V(32 + dir * (spread - k * 5), 28 - k * 2 - i);
+    const spread = [8, 16, 22, 26][i] * k, rad = Math.max(1.5, [5, 6, 5, 3][i] * k);
+    for (const dir of [-1, 1]) for (let j = 0; j < 3; j++) {
+      const p = V(32 * k + dir * (spread - j * 5 * k), (28 - j * 2 - i) * k + (k < 1 ? 2 : 0));
       ctx.fillStyle = DUST[0]; fillCircle(ctx, p, rad + 1);
       ctx.fillStyle = DUST[i < 2 ? 2 : 1]; fillCircle(ctx, p, rad);
       ctx.fillStyle = DUST[3]; if (i < 2) fillCircle(ctx, add(p, V(-1, -1)), rad * 0.5);
@@ -130,6 +133,9 @@
     { path: 'sprites/vfx/volt_arc.png', frames: 5, w: 96, h: 96, fn: voltArc, pal: KP },
     { path: 'sprites/vfx/quake_wave.png', frames: 6, w: 192, h: 64, fn: quakeWave, pal: BP },
     { path: 'sprites/vfx/dust.png', frames: 4, w: 64, h: 32, fn: dust, pal: DUST },
+    { path: 'sprites/vfx/dust_small.png', frames: 4, w: 32, h: 16, fn: dust, pal: DUST },
+    { path: 'sprites/vfx/hit_spark_volt_small.png', frames: 4, w: 32, h: 32, fn: voltSpark, pal: KP },
+    { path: 'sprites/vfx/hit_spark_ember_small.png', frames: 4, w: 32, h: 32, fn: emberSpark, pal: BP },
     { path: 'stage/scrapyard_docks/gull.png', frames: 2, w: 16, h: 12, fn: gull, pal: null },
   ];
   SH.vfx = { list: () => LIST.map((v) => ({ path: v.path, frames: v.frames, render: () => sheet(v.frames, v.w, v.h, v.fn, v.pal) })) };

@@ -68,6 +68,19 @@
       x += w + rnd() * 20;
     }
     for (let i = 0; i < 70; i++) { const cx = rnd() * W, cy = 384 - (1 + Math.floor(rnd() * 3)) * 8; rect(ctx, cx, cy, 20, 8, ['#2e2046', '#34244c', '#3a2440'][i % 3]); rect(ctx, cx, cy, 20, 1, '#8a4060'); }
+    // faint, indistinct dockside crowd: rounded dark blobs along the far quay edge,
+    // only a shade off the quay colour so it never competes with the fighters
+    const crowdR = rng(77);
+    for (let row = 0; row < 2; row++) {
+      for (let cx = 4 + row * 4; cx < W; cx += 7 + Math.floor(crowdR() * 5)) {
+        if (crowdR() < 0.12) { cx += 10; continue; }
+        const base = 395 - row * 3, hgt = 9 + crowdR() * 5;
+        const col = row ? '#211733' : '#1b1329';
+        ellipse(ctx, cx, base - hgt * 0.35, 4.5 + crowdR() * 1.5, hgt * 0.45, col);
+        disc(ctx, cx + (crowdR() - 0.5), base - hgt - 1.5, 2.6 + crowdR() * 0.8, col);
+        if (crowdR() < 0.25) px(ctx, cx - 1, base - hgt - 4, '#33254a');
+      }
+    }
     // gantry cranes
     const crane = (cx, top, boomL, boomR) => {
       rect(ctx, cx - 22, top, 4, 384 - top, ink); rect(ctx, cx + 18, top, 4, 384 - top, ink);

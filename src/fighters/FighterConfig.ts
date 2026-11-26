@@ -39,7 +39,8 @@ export interface AttackDef {
   knockback: number;             // initial push velocity (world px / tick), decays
   advance: number[];             // forward movement per tick during each anim frame (world px)
   vfx?: VfxSpawn;
-  shake?: number;                // camera shake intensity on hit (0 = none)
+  /** screen shake on hit: amplitude in SCREEN px and duration in ticks. Heavy/Special only — Light stays crisp. */
+  shake?: { px: number; ticks: number };
 }
 
 export interface FighterConfig {
@@ -55,7 +56,6 @@ export interface FighterConfig {
     gUp: number; gApex: number; gDown: number; // gravity while rising / near apex / falling
     apexWindow: number;          // |vy| below this counts as "apex" (floaty part)
     landTicks: number;           // landing recovery
-    landDust: boolean;
   };
   frame: { w: number; h: number; anchorX: number; anchorY: number; scale: number };
   anims: Record<AnimKey, AnimDef>;
@@ -66,7 +66,14 @@ export interface FighterConfig {
     heavy: { frames: number[]; stunScale: number; pushScale: number };
     invulnTail: number;          // invulnerable ticks at the end of every hit reaction
   };
-  hitSpark: string;              // vfx key spawned where this fighter's attacks connect
+  /** vfx keys spawned where this fighter's attacks connect: small single spark for light hits, larger for heavy/special */
+  hitSparks: { light: string; heavy: string };
+  /** dust kicked up on landing and on alternating walk footsteps (walk anim frames listed) */
+  dust: { land: string; step: string; stepFrames: number[] };
+  /** texture key of the 96x96 bust portrait (VS screen + health-bar chip) */
+  portrait: string;
+  /** one-line win quotes; one is picked at random on a round win */
+  winQuotes: string[];
   afterimages: AttackKind[];     // attacks that draw motion ghosts on active frames
   hudColor: number;
 }
@@ -90,6 +97,9 @@ export function validateConfig(c: FighterConfig): string[] {
       if ((p === 'active') !== (atk.hitboxes[i] != null)) errs.push(`${c.id}.${kind}[${i}]: hitbox must exist exactly on active frames`);
     });
     if (atk.hitstop < 1 || atk.hitstop > 3) errs.push(`${c.id}.${kind}: hitstop must be 1–3 ticks`);
+    if (atk.weight === 'light' && atk.shake) errs.push(`${c.id}.${kind}: light attacks must not shake the screen`);
+    if (atk.shake && (atk.shake.px > 4 || atk.shake.ticks < 2 || atk.shake.ticks > 4)) errs.push(`${c.id}.${kind}: shake must be <=4px for 2–4 ticks`);
   }
+  if (c.winQuotes.length < 2) errs.push(`${c.id}: needs 2+ win quotes`);
   return errs;
 }

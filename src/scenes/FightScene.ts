@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import { FIGHTERS, VFX_ORIGINS, VFX_SHEETS } from '../assets/manifest';
 import { Fighter, overlap, type WorldBox } from '../fighters/FighterController';
-import type { AttackKind } from '../fighters/FighterConfig';
+import type { AttackDef, AttackKind } from '../fighters/FighterConfig';
 import { CpuStub } from '../fighters/CpuStub';
 import { KeyboardSource, P1_ALT_KEYS, P1_KEYS, P2_KEYS, PlayerInput, ScriptSource } from '../core/Input';
 import { readOptions, type GameOptions } from '../core/options';
@@ -13,15 +13,19 @@ import { cameraCenterX, computeView, FLOOR_Y, MAX_SEPARATION, STAGE_W, TICK_MS, 
 import { ScrapyardDocks } from '../stage/ScrapyardDocks';
 import { Hud } from '../ui/Hud';
 import { TouchControls } from '../ui/TouchControls';
+import { VsScreen, VS_TICKS } from '../ui/VsScreen';
 import { HitboxOverlay } from '../debug/HitboxOverlay';
 import { installTestHooks } from '../debug/TestHooks';
 
-type Phase = 'intro' | 'fight' | 'ko' | 'timeup' | 'roundEnd' | 'matchEnd';
+type Phase = 'vs' | 'intro' | 'fight' | 'ko' | 'timeup' | 'roundEnd' | 'matchEnd';
 
 interface Vfx { spr: Phaser.GameObjects.Sprite; frames: number; frameTicks: number; t: number }
 interface Ghost { spr: Phaser.GameObjects.Sprite; life: number }
 
-export interface HitLog { tick: number; attacker: number; kind: AttackKind; frame: number; damage: number; defHp: number; defState: string; knockDir: number; hitstop: number }
+export interface HitLog { tick: number; attacker: number; kind: AttackKind; frame: number; damage: number; defHp: number; defState: string; knockDir: number; hitstop: number; spark: string; shakePx: number; shakeTicks: number; combo: number }
+
+/** hits by the same attacker no more than this many ticks apart extend the combo count */
+export const COMBO_WINDOW = 50;
 
 export const ROUND_TIME = 99;
 const START_GAP = 440;
@@ -42,7 +46,16 @@ export class FightScene extends Phaser.Scene {
   uiCam!: Phaser.Cameras.Scene2D.Camera;
   view!: ViewLayout;
   camX = STAGE_W / 2;
-  shake = 0;
+  /** screen shake: remaining ticks + amplitude in screen px (Heavy/Special hits only) */
+  shakeLeft = 0;
+  shakePx = 0;
+  vs!: VsScreen;
+  private vsShown = false;
+  private vsBlur: Phaser.FX.Blur | null = null;
+  combo = { attacker: -1, count: 0, lastTick: -999 };
+  vfxLog: { tick: number; key: string; x: number; y: number }[] = [];
+  lastQuote = '';
+  private quoteSeed = 1;
   tickCount = 0;
   hitstop = 0;
   phase: Phase = 'intro';
@@ -84,6 +97,8 @@ export class FightScene extends Phaser.Scene {
     this.hud = new Hud(this, addU, this.fighters);
     this.touch = new TouchControls(this, addU);
     this.touch.visible = this.opts.touch;
+    this.vs = new VsScreen(this, addU, this.fighters);
+    this.quoteSeed = (this.opts.seed * 2654435761) >>> 0 || 1;
     this.rotateMsg = this.add.bitmapText(0, 0, 'arcade', 'ROTATE YOUR DEVICE').setOrigin(0.5).setVisible(false); addU(this.rotateMsg);
 
     // cameras
@@ -127,6 +142,7 @@ export class FightScene extends Phaser.Scene {
     this.uiCam.setSize(W, H);
     this.hud.layout(W, H);
     this.touch.layout(W, H);
+    this.vs.layout(W, H);
     this.rotateMsg.setPosition(W / 2, H / 2).setScale(Math.max(2, Math.round(W / 160))).setVisible(W / H < 1.15);
     this.camX = cameraCenterX(this.camX, this.view.viewW);
     this.renderFrame();
@@ -137,7 +153,10 @@ export class FightScene extends Phaser.Scene {
     this.hud.wins = [0, 0];
     this.round = 1;
     this.hitLog = [];
+    this.vfxLog = [];
     this.startRound();
+    // the VS intro plays once, before round 1 of the first match (rematches go straight to the banner)
+    if (!this.vsShown) { this.vsShown = true; this.setPhase('vs'); }
   }
 
   startRound(): void {
@@ -147,6 +166,10 @@ export class FightScene extends Phaser.Scene {
     this.fighters.forEach((f) => (f.locked = true));
     this.vfx.forEach((v) => v.spr.destroy()); this.vfx = [];
     this.hitstop = 0;
+    this.shakeLeft = 0;
+    this.combo = { attacker: -1, count: 0, lastTick: -999 };
+    this.hud.resetRound();
+    this.hud.clearBanner();
     this.hud.timeLeft = ROUND_TIME;
     this.camX = mid;
     this.setPhase('intro');
@@ -164,17 +187,22 @@ export class FightScene extends Phaser.Scene {
     const t = this.phaseTicks;
     const [a, b] = this.fighters;
     switch (this.phase) {
+      case 'vs':
+        this.vs.update(t);
+        if (t >= VS_TICKS) this.setPhase('intro');
+        break;
       case 'intro':
-        if (t === 1) this.hud.setAnnounce(`ROUND ${this.round}`, this.round === 3 ? 'FINAL ROUND' : '', 0xfff4c4);
-        if (t === 70) this.hud.setAnnounce('FIGHT!', '', 0xf6a24a);
-        if (t >= 110) { this.hud.setAnnounce(''); this.setPhase('fight'); }
+        // banner flashes in/out: ROUND N, then FIGHT!; fighters stay locked until FIGHT! has cleared
+        if (t === 1) this.hud.showBanner(`ROUND ${this.round}`, 0xfff4c4, { sub: this.round === 3 ? 'FINAL ROUND' : '', hold: 44 });
+        if (t === 60) this.hud.showBanner('FIGHT!', 0xf6a24a, { hold: 26 });
+        if (t > 61 && !this.hud.bannerState()) this.setPhase('fight');
         break;
       case 'fight':
         this.hud.timeLeft = Math.max(0, this.hud.timeLeft - 1 / 60);
         if (this.hud.timeLeft <= 0) {
           const ra = a.hp / a.cfg.maxHp, rb = b.hp / b.cfg.maxHp;
           this.roundWinner = ra === rb ? -1 : ra > rb ? 0 : 1;
-          this.hud.setAnnounce('TIME', '', 0xfff4c4);
+          this.hud.showBanner('TIME', 0xfff4c4);
           this.setPhase('timeup');
         }
         break;
@@ -186,14 +214,15 @@ export class FightScene extends Phaser.Scene {
             const wf = this.fighters[w];
             wf.pushVx = 0; wf.win();
             this.hud.wins[w]++;
-            this.hud.setAnnounce(`${wf.cfg.name} WINS`, '', wf.cfg.hudColor);
-          } else this.hud.setAnnounce('DRAW', '', 0xfff4c4);
+            this.lastQuote = this.pickQuote(wf.cfg.winQuotes);
+            this.hud.showBanner(`${wf.cfg.name} WINS`, wf.cfg.hudColor, { quote: this.lastQuote });
+          } else this.hud.showBanner('DRAW', 0xfff4c4);
         }
         if (t >= 200) {
           const champ = this.hud.wins.findIndex((w) => w >= 2);
           if (champ >= 0) {
             const cf = this.fighters[champ];
-            this.hud.setAnnounce(`${cf.cfg.name} WINS`, 'PRESS ANY ATTACK TO REMATCH', cf.cfg.hudColor);
+            this.hud.showBanner(`${cf.cfg.name} WINS`, cf.cfg.hudColor, { sub: 'PRESS ANY ATTACK TO REMATCH', quote: this.lastQuote });
             this.setPhase('matchEnd');
           } else { this.round++; this.startRound(); }
         }
@@ -204,11 +233,17 @@ export class FightScene extends Phaser.Scene {
     }
   }
 
+  private pickQuote(list: string[]): string {
+    this.quoteSeed = (Math.imul(this.quoteSeed, 1664525) + 1013904223) >>> 0;
+    return list[Math.floor((this.quoteSeed / 4294967296) * list.length)];
+  }
+
   // ---------------------------------------------------------------- tick
   tick(): void {
     this.tickCount++;
     if (this.cpu) this.cpu.tick(this.fighters[1], this.fighters[0]);
     this.inputs.forEach((i) => i.sample(this.tickCount));
+    this.hud.tick();
     this.updatePhase();
 
     if (this.hitstop > 0) {
@@ -225,13 +260,14 @@ export class FightScene extends Phaser.Scene {
     const mid = (this.fighters[0].x + this.fighters[1].x) / 2;
     const target = cameraCenterX(mid, this.view.viewW);
     this.camX += (target - this.camX) * 0.2;
-    if (this.shake > 0) this.shake = Math.max(0, this.shake - 0.4);
+    if (this.shakeLeft > 0) this.shakeLeft--;
   }
 
   private handleEvents(f: Fighter): void {
     for (const e of f.events) {
       if (e.type === 'vfx') this.spawnVfx(e.key, e.x, e.y, e.flip, e.frameTicks, e.behind ? 8 : 20);
-      if (e.type === 'land' && e.dust) { this.spawnVfx('vfx_dust', e.x, e.y, false, 4, 9); this.shake = Math.max(this.shake, 1.5); }
+      if (e.type === 'land') this.spawnVfx(f.cfg.dust.land, e.x, e.y, false, 4, 9);
+      if (e.type === 'step') this.spawnVfx(f.cfg.dust.step, e.x, e.y, f.facing < 0, 3, 9);
     }
     // afterimages on active frames of selected attacks
     if (f.state === 'attack' && f.attackKind && f.cfg.afterimages.includes(f.attackKind) && f.phase === 'active' && this.tickCount % 2 === 0) {
@@ -264,31 +300,38 @@ export class FightScene extends Phaser.Scene {
   }
 
   private resolveHits(): void {
-    const hits: { atk: Fighter; def: Fighter; hb: WorldBox; hu: WorldBox }[] = [];
+    // Snapshot every connecting attack BEFORE applying any: in a trade (both hit on the same tick)
+    // applying the first hit clears the other fighter's attack, so it must be captured up front.
+    const hits: { atk: Fighter; def: Fighter; hb: WorldBox; hu: WorldBox; A: AttackDef; kind: AttackKind; frame: number }[] = [];
     for (const atk of this.fighters) {
       const def = this.fighters[1 - atk.side];
       const hb = atk.activeHitbox();
       if (!hb) continue;
       const hu = def.hurtboxes().find((h) => overlap(hb, h));
-      if (hu) hits.push({ atk, def, hb, hu });
+      if (hu) hits.push({ atk, def, hb, hu, A: atk.attack!, kind: atk.attackKind!, frame: atk.frame });
     }
-    for (const { atk, def, hb, hu } of hits) {
-      const A = atk.attack!; const kind = atk.attackKind!; const frame = atk.frame;
+    for (const { atk, def, hb, hu, A, kind, frame } of hits) {
       atk.attackHasHit = true;
       const atWall = def.x <= WALL_MARGIN + 2 || def.x >= STAGE_W - WALL_MARGIN - 2;
       def.takeHit(A, atk.x);
       if (atWall) atk.pushVx = -Math.sign(def.x - atk.x || atk.facing) * A.knockback * 0.6;
       this.hitstop = Math.max(this.hitstop, A.hitstop);
-      this.shake = Math.max(this.shake, A.shake ?? 0);
+      if (A.shake) { this.shakeLeft = A.shake.ticks; this.shakePx = A.shake.px; }
+      // combo: consecutive hits by the same attacker within COMBO_WINDOW ticks
+      if (this.combo.attacker === atk.side && this.tickCount - this.combo.lastTick <= COMBO_WINDOW) this.combo.count++;
+      else this.combo = { attacker: atk.side, count: 1, lastTick: 0 };
+      this.combo.lastTick = this.tickCount;
+      if (this.combo.count >= 2) this.hud.showCombo(def.side, this.combo.count, atk.cfg.hudColor);
+      const spark = A.weight === 'light' ? atk.cfg.hitSparks.light : atk.cfg.hitSparks.heavy;
       const cx = (Math.max(hb.x, hu.x) + Math.min(hb.x + hb.w, hu.x + hu.w)) / 2;
       const cy = (Math.max(hb.y, hu.y) + Math.min(hb.y + hb.h, hu.y + hu.h)) / 2;
-      this.spawnVfx(atk.cfg.hitSpark, cx, cy, atk.facing < 0, 2, 25);
+      this.spawnVfx(spark, cx, cy, atk.facing < 0, 2, 25);
       this.hud.onHit(def.side);
-      this.hitLog.push({ tick: this.tickCount, attacker: atk.side, kind, frame, damage: A.damage, defHp: def.hp, defState: def.state, knockDir: Math.sign(def.pushVx), hitstop: A.hitstop });
+      this.hitLog.push({ tick: this.tickCount, attacker: atk.side, kind, frame, damage: A.damage, defHp: def.hp, defState: def.state, knockDir: Math.sign(def.pushVx), hitstop: A.hitstop, spark, shakePx: A.shake?.px ?? 0, shakeTicks: A.shake?.ticks ?? 0, combo: this.combo.count });
       if (def.state === 'defeat' && this.phase === 'fight') {
         this.roundWinner = atk.side;
         this.hitstop = 24; // dramatic KO freeze
-        this.hud.setAnnounce('K.O.', '', 0xff5a3c);
+        this.hud.showBanner('K.O.', 0xff5a3c);
         this.setPhase('ko');
       }
     }
@@ -301,6 +344,7 @@ export class FightScene extends Phaser.Scene {
       .setOrigin(flip ? 1 - ox : ox, oy);
     this.worldLayer.add(spr);
     this.vfx.push({ spr, frames: sheet.frames, frameTicks, t: 0 });
+    this.vfxLog.push({ tick: this.tickCount, key, x, y });
   }
 
   private tickVfx(): void {
@@ -333,11 +377,21 @@ export class FightScene extends Phaser.Scene {
     this.renderFrame();
   }
 
+  /** Blur the stage behind the VS screen (WebGL only; the darkening overlay covers canvas mode). */
+  private setVsBlur(on: boolean): void {
+    const cam = this.cameras.main as Phaser.Cameras.Scene2D.Camera & { postFX?: Phaser.GameObjects.Components.FX };
+    if (!cam.postFX || this.game.renderer.type !== Phaser.WEBGL) return;
+    if (on && !this.vsBlur) this.vsBlur = cam.postFX.addBlur(1, 2, 2, 1.2, 0xffffff, 4);
+    if (!on && this.vsBlur) { cam.postFX.remove(this.vsBlur); this.vsBlur = null; }
+  }
+
   renderFrame(): void {
     if (!this.view) return;
     const cam = this.cameras.main;
-    const sx = this.shake > 0 ? (Math.random() * 2 - 1) * this.shake : 0;
-    const sy = this.shake > 0 ? (Math.random() * 2 - 1) * this.shake * 0.5 : 0;
+    // deterministic nudge in SCREEN px (converted to world units through the zoom)
+    const pat = [0.6, -1, 1, -0.6];
+    const sx = this.shakeLeft > 0 ? (pat[this.shakeLeft % 4] * this.shakePx) / this.view.zoom : 0;
+    const sy = this.shakeLeft > 0 ? (pat[(this.shakeLeft + 1) % 4] * this.shakePx * 0.5) / this.view.zoom : 0;
     cam.setZoom(this.view.zoom);
     cam.centerOn(this.camX + sx, this.view.centerY + sy);
     const v = this.view;
@@ -354,6 +408,10 @@ export class FightScene extends Phaser.Scene {
       this.shadows.fillStyle(0x0a0614, 0.45).fillEllipse(f.x, FLOOR_Y + 2, w * 2, 12);
     });
     this.overlay.draw(this.fighters);
+    const inVs = this.phase === 'vs';
+    if (this.vs.visible !== inVs) { this.vs.setVisible(inVs); this.hud.setVisible(!inVs); this.setVsBlur(inVs); }
+    if (inVs) this.vs.update(this.phaseTicks);
+    this.touch.visible = this.opts.touch && !inVs;
     this.hud.draw();
     this.touch.draw();
     if (this.overlay.enabled) {

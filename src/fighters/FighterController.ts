@@ -16,7 +16,8 @@ export type FighterEvent =
   | { type: 'attackStart'; kind: AttackKind }
   | { type: 'attackFrame'; kind: AttackKind; frame: number; phase: Phase }
   | { type: 'vfx'; key: string; x: number; y: number; flip: boolean; frameTicks: number; behind?: boolean }
-  | { type: 'land'; x: number; y: number; dust: boolean }
+  | { type: 'land'; x: number; y: number }
+  | { type: 'step'; x: number; y: number }
   | { type: 'jump' };
 
 export interface WorldBox { x: number; y: number; w: number; h: number }
@@ -105,7 +106,9 @@ export class Fighter {
         if (dir !== 0) {
           this.vx = dir * (dir === this.facing ? this.cfg.walkFwd : this.cfg.walkBack);
           if (this.state !== 'walk') { this.setState('walk'); this.setAnim('walk'); }
-          this.stepAnim();
+          if (this.stepAnim() && this.cfg.dust.stepFrames.includes(this.frame)) {
+            this.events.push({ type: 'step', x: this.x - this.facing * 10, y: this.y });
+          }
         } else {
           this.vx = 0;
           if (this.state !== 'idle') { this.setState('idle'); this.setAnim('idle'); }
@@ -122,7 +125,7 @@ export class Fighter {
           this.y = FLOOR_Y; this.vy = 0; this.vx = 0;
           this.landLeft = J.landTicks;
           this.setState('land'); this.setAnim('land');
-          this.events.push({ type: 'land', x: this.x, y: this.y, dust: J.landDust });
+          this.events.push({ type: 'land', x: this.x, y: this.y });
         }
         break;
       }

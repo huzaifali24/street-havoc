@@ -8,7 +8,7 @@ export const BROM: FighterConfig = {
   maxHp: 1150,
   walkFwd: 2.0,
   walkBack: 1.6,
-  jump: { vy: 14, vx: 3.2, gUp: 0.95, gApex: 0.5, gDown: 1.3, apexWindow: 2, landTicks: 9, landDust: true },
+  jump: { vy: 14, vx: 3.2, gUp: 0.95, gApex: 0.5, gDown: 1.3, apexWindow: 2, landTicks: 9 },
   frame: { w: 128, h: 128, anchorX: 64, anchorY: 124, scale: 2 },
   anims: {
     idle: { frames: 4, ticks: [14, 12, 14, 12], loop: true },
@@ -34,10 +34,10 @@ export const BROM: FighterConfig = {
     heavy: {
       name: 'ANVIL DROP',
       phases: ['windup', 'windup', 'windup', 'active', 'active', 'recovery', 'recovery'],
-      hitboxes: [null, null, null, { x: 36, y: -92, w: 32, h: 28 }, { x: 42, y: -68, w: 30, h: 30 }, null, null],
+      hitboxes: [null, null, null, { x: 32, y: -92, w: 32, h: 28 }, { x: 36, y: -70, w: 30, h: 32 }, null, null],
       damage: 170, weight: 'heavy', hitstun: 32, hitstop: 3, knockback: 16,
       advance: [0, 0, 0, 2.2, 0.8, 0, 0],
-      shake: 5,
+      shake: { px: 4, ticks: 4 },
     },
     special: {
       name: 'FORGE QUAKE',
@@ -46,7 +46,7 @@ export const BROM: FighterConfig = {
       damage: 125, weight: 'heavy', hitstun: 28, hitstop: 3, knockback: 14,
       advance: [0, 0.6, 0.6, 0.6, 0, 0, 0, 0, 0],
       vfx: { key: 'vfx_quake_wave', onFrame: 4, dx: 24, dy: 0, frameTicks: 4 },
-      shake: 4,
+      shake: { px: 3, ticks: 4 },
     },
   },
   hurt: {
@@ -54,7 +54,11 @@ export const BROM: FighterConfig = {
     heavy: { frames: [1, 2], stunScale: 1, pushScale: 1 },     // real flinch
     invulnTail: 8,
   },
-  hitSpark: 'vfx_hit_spark_ember',
+  hitSparks: { light: 'vfx_hit_spark_ember_small', heavy: 'vfx_hit_spark_ember' },
+  dust: { land: 'vfx_dust', step: 'vfx_dust_small', stepFrames: [1, 4] },
+  portrait: 'ui_portrait_brom',
+  // stoic, economical
+  winQuotes: ['STAND UP. TRY AGAIN.', "IRON BENDS. I DON'T.", 'ENOUGH.'],
   afterimages: [],
   hudColor: 0xff8a1c,
 };

@@ -23,7 +23,7 @@
     glove: { o: KC.o, s: KC.yelS, b: KC.yel, h: KC.yelH },
     gloveB: { o: KC.o, s: KC.navyS, b: KC.yelS, h: KC.yel },
     boot: { o: KC.o, s: KC.navyS, b: KC.navy, h: KC.cyanS },
-    bootB: { o: KC.o, s: KC.navyS, b: KC.navyS, h: KC.navy },
+    bootB: { o: KC.o, s: KC.hairS, b: KC.navyS, h: KC.navy },
     skin: { o: KC.o, s: KC.skinS, b: KC.skin, h: KC.skinH },
     hair: { o: KC.o, s: KC.hairS, b: KC.hair, h: KC.hairH },
   };
@@ -98,7 +98,8 @@
     ctx.fillStyle = KC.hairH; fillEllipse(ctx, add(add(c, u, 5.9), f, -1.2), 3.0, 1.1, a);
     // eye (determined) + brow
     const eye = add(add(c, f, 4.7), u, 0.4);
-    ctx.fillStyle = KC.o; ctx.fillRect(Math.round(eye.x) - 1, Math.round(eye.y) - 1, 2, 2);
+    ctx.fillStyle = KC.o; ctx.fillRect(Math.round(eye.x) - 3, Math.round(eye.y) - 1, 5, 2);
+    ctx.fillStyle = KC.cyanH; ctx.fillRect(Math.round(eye.x) - 2, Math.round(eye.y) - 1, 2, 1);
     ctx.fillStyle = KC.white; ctx.fillRect(Math.round(eye.x), Math.round(eye.y) - 1, 1, 1);
   }
 
@@ -164,7 +165,7 @@
   const kJump = [
     K({ t: 2, h: -6, lF: [62, -24], lB: [-4, -40], aF: [62, 172], aB: [34, 172], fF: 120, fB: 40, hair: [-40, -30, -22, -16] }),
     K({ t: 14, h: 2, lF: [100, 10], lB: [58, -24], aF: [52, 150], aB: [28, 160], fF: 110, fB: 70, hair: [-120, -130, -140, -150] }),
-    K({ t: 6, h: -2, lF: [30, 2], lB: [-12, -8], aF: [74, 140], aB: [44, 150], fF: 100, fB: 60, hair: [-140, -152, -162, -170] }),
+    K({ t: 6, h: -2, lF: [30, 2], lB: [-12, -8], aF: [74, 140], aB: [44, 150], fF: 100, fB: 60, hair: [-118, -126, -132, -138] }),
   ];
   const kLand = [K({ t: 16, h: 6, lF: [64, -28], lB: [-40, -62], aF: [52, 138], aB: [30, 150], hair: [-80, -86, -94, -100] })];
 
@@ -190,8 +191,8 @@
     K({ t: -2, x: 63, aF: [-30, -70], aB: [30, 150], lF: [30, -6], lB: [-30, -14], spark: 3 }),
     K({ t: -8, x: 62, aF: [-60, -110], aB: [34, 160], lF: [36, -16], lB: [-34, -30], spark: 5, hair: [-110, -120, -130, -140] }),
     K({ t: -12, x: 61, aF: [-82, -150], aB: [40, 170], lF: [40, -22], lB: [-30, -36], spark: 7, hair: [-130, -142, -154, -164] }),
-    K({ t: 18, x: 67, aF: [118, 112], aB: [-30, -10], lF: [46, 6], lB: [-38, -18], spark: 4, hair: [-90, -96, -104, -112] }),
-    K({ t: 22, x: 68, aF: [88, 80], aB: [-36, -16], lF: [46, 6], lB: [-40, -20], spark: 2, hair: [-96, -102, -108, -116] }),
+    K({ rim: KC.cyanH, t: 18, x: 67, aF: [118, 112], aB: [-30, -10], lF: [46, 6], lB: [-38, -18], spark: 4, hair: [-90, -96, -104, -112] }),
+    K({ rim: KC.cyanH, t: 22, x: 68, aF: [88, 80], aB: [-36, -16], lF: [46, 6], lB: [-40, -20], spark: 2, hair: [-96, -102, -108, -116] }),
     K({ t: 16, x: 67, aF: [52, 92], aB: [-10, 40], lF: [42, 2], lB: [-36, -16] }),
     K({ t: 11, x: 66, aF: [44, 138], aB: [10, 120], lF: [36, -2], lB: [-30, -14] }),
     K({ t: 8, x: 65, aF: [42, 148], aB: [20, 158] }),
@@ -222,7 +223,7 @@
   // BROM — short, very wide, warm palette (iron-red / burnt orange / charcoal / ember seams)
   // ======================================================================
   const BC = {
-    o: '#170d0b', chS: '#1f1b1b', ch: '#3a3434', chH: '#5c5450',
+    o: '#170d0b', chS: '#1f1b1b', chD: '#2b2626', ch: '#3a3434', chH: '#5c5450',
     irS: '#5e1f16', ir: '#9a3a20', irH: '#c9662c', irHH: '#e08a4e',
     ember: '#ff8a1c', emberH: '#ffd65a',
     skinS: '#6e4030', skin: '#a0684a', skinH: '#c48c66',
@@ -234,9 +235,9 @@
     skin: { o: BC.o, s: BC.skinS, b: BC.skin, h: BC.skinH },
     skinB: { o: BC.o, s: BC.pS, b: BC.skinS, h: BC.skin },
     pants: { o: BC.o, s: BC.pS, b: BC.p, h: BC.pH },
-    pantsB: { o: BC.o, s: BC.pS, b: BC.pS, h: BC.p },
+    pantsB: { o: BC.o, s: BC.chS, b: BC.pS, h: BC.p },
     ch: { o: BC.o, s: BC.chS, b: BC.ch, h: BC.chH },
-    chB: { o: BC.o, s: BC.chS, b: BC.chS, h: BC.ch },
+    chB: { o: BC.o, s: BC.chS, b: BC.chD, h: BC.ch },
     beard: { o: BC.o, s: BC.pS, b: BC.p, h: BC.pH },
   };
   const BD = {
@@ -315,6 +316,8 @@
     shade(ctx, BRr.beard, ellS(ctx, add(add(c, u, -4.4), f, 1.6), 6.6, 4.6, a));
     // heavy brow + eye
     ctx.fillStyle = BC.o; fillCapsule(ctx, add(add(c, u, 1.6), f, 2.4), add(add(c, u, 1.4), f, 6.6), 1.0, 1.0);
+    ctx.fillStyle = BC.skinS; fillCapsule(ctx, add(add(c, u, 0.5), f, 2.6), add(add(c, u, 0.4), f, 6.4), 0.6, 0.6);
+    ctx.fillStyle = BC.o; fillCapsule(ctx, add(add(c, u, -2.2), f, -2.2), add(add(c, u, -8.2), f, 3.6), 0.6, 0.6);
     const eye = add(add(c, f, 5.0), u, 0.1);
     ctx.fillStyle = BC.emberH; ctx.fillRect(Math.round(eye.x), Math.round(eye.y), 1, 1);
     ctx.fillStyle = BC.o; ctx.fillRect(Math.round(eye.x) - 1, Math.round(eye.y), 1, 1);
@@ -379,19 +382,19 @@
     B({ t: -2, aF: [120, 170], aB: [110, 170] }),
     B({ t: -10, aF: [168, 186], aB: [162, 184] }),
     B({ t: -16, x: 62, aF: [200, 214], aB: [194, 212], lF: [20, -2], lB: [-24, -6] }),
-    B({ t: 24, x: 69, aF: [110, 100], aB: [104, 98], lF: [40, 0], lB: [-28, -12] }),
-    B({ t: 34, x: 71, aF: [84, 62], aB: [80, 60], lF: [44, 4], lB: [-26, -14] }),
-    B({ t: 30, x: 70, aF: [70, 50], aB: [66, 48], lF: [42, 2], lB: [-26, -12] }),
-    B({ t: 16, x: 67, aF: [44, 110], aB: [30, 130], lF: [30, -2], lB: [-24, -10] }),
+    B({ rim: BC.ember, t: 24, x: 64, aF: [110, 100], aB: [104, 98], lF: [40, 0], lB: [-28, -12] }),
+    B({ rim: BC.ember, t: 34, x: 62, aF: [84, 62], aB: [80, 60], lF: [44, 4], lB: [-26, -14] }),
+    B({ t: 30, x: 62, aF: [70, 50], aB: [66, 48], lF: [42, 2], lB: [-26, -12] }),
+    B({ t: 16, x: 64, aF: [44, 110], aB: [30, 130], lF: [30, -2], lB: [-24, -10] }),
   ];
 
   const bSpecial = [ // "Forge Quake": crouch, hop, apex, stomp-down, IMPACT x2, 3 recovery
     B({ t: 14, lF: [50, -24], lB: [-50, -34], aF: [30, 40], aB: [24, 30] }),
     B({ t: 4, lift: 10, lF: [64, -18], lB: [-12, -56], aF: [150, 175], aB: [140, 170], fF: 110 }),
-    B({ t: 0, lift: 16, lF: [86, 0], lB: [36, -30], aF: [170, 190], aB: [160, 185], fF: 100 }),
+    B({ t: 0, lift: 11, lF: [86, 0], lB: [36, -30], aF: [150, 176], aB: [140, 170], fF: 100 }),
     B({ t: 10, lift: 7, lF: [34, 4], lB: [-20, -10], aF: [122, 120], aB: [112, 110] }),
-    B({ t: 26, lF: [42, -6], lB: [-44, -20], aF: [40, 10], aB: [30, 6], glow: true }),
-    B({ t: 28, lF: [42, -6], lB: [-44, -20], aF: [38, 8], aB: [28, 4], glow: true }),
+    B({ rim: BC.ember, t: 26, lF: [42, -6], lB: [-44, -20], aF: [40, 10], aB: [30, 6], glow: true }),
+    B({ rim: BC.ember, t: 28, lF: [42, -6], lB: [-44, -20], aF: [38, 8], aB: [28, 4], glow: true }),
     B({ t: 20, lF: [36, -6], lB: [-36, -16], aF: [34, 60], aB: [26, 60] }),
     B({ t: 12, aF: [34, 110], aB: [24, 120] }),
     B({ t: 8, aF: [31, 128], aB: [21, 138] }),
@@ -406,9 +409,9 @@
   const bDefeat = [ // slow topple backwards
     B({ t: -14, h: -14, aF: [60, 100], aB: [50, 90], lF: [28, 0], lB: [-18, -10] }),
     B({ t: -34, h: -20, x: 66, aF: [90, 110], aB: [80, 100], lF: [38, 10], lB: [-6, -4] }),
-    B({ t: -58, h: -20, x: 72, aF: [120, 130], aB: [110, 130], lF: [60, 30], lB: [30, 20] }),
-    B({ t: -80, h: -10, x: 78, aF: [150, 160], aB: [140, 150], lF: [78, 60], lB: [64, 50], fF: 150, fB: 140 }),
-    B({ t: -92, h: -4, x: 80, aF: [-84, -92], aB: [-72, -88], lF: [88, 82], lB: [80, 76], fF: 170, fB: 160 }),
+    B({ t: -58, h: -20, x: 68, aF: [120, 130], aB: [110, 130], lF: [60, 30], lB: [30, 20] }),
+    B({ t: -80, h: -10, x: 70, aF: [150, 160], aB: [140, 150], lF: [78, 60], lB: [64, 50], fF: 150, fB: 140 }),
+    B({ t: -92, h: -4, x: 68, aF: [78, 96], aB: [72, 92], lF: [88, 82], lB: [80, 76], fF: 170, fB: 160 }),
   ];
 
   const bWin = [ // slow single nod, arms folded
@@ -421,10 +424,12 @@
   window.SH.fighters = {
     kessa: {
       draw: drawKessa, palette: KPAL, dims: KD,
+      portrait: { pose: K({ t: 4, h: -6, aF: [40, 156], aB: [24, 164], hair: [-112, -118, -124, -130] }), zoom: 2.7, back: ['#0d1438', '#1b2a5a', '#2a3f80'], streak: KC.cyan, rim: KC.yelH },
       anims: { idle: kIdle, walk: kWalk, jump: kJump, land: kLand, light: kLight, heavy: kHeavy, special: kSpecial, hurt: kHurt, defeat: kDefeat, win: kWin },
     },
     brom: {
       draw: drawBrom, palette: BPAL, dims: BD,
+      portrait: { pose: B({ t: 2, h: 0, aF: [-28, -40], aB: [-22, -30] }), zoom: 2.3, back: ['#170d0b', '#2b2626', '#5e1f16'], streak: BC.ember, rim: BC.emberH },
       anims: { idle: bIdle, walk: bWalk, jump: bJump, land: bLand, light: bLight, heavy: bHeavy, special: bSpecial, hurt: bHurt, defeat: bDefeat, win: bWin },
     },
   };

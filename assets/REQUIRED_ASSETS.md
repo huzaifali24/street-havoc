@@ -74,7 +74,10 @@ and how far through the stun picks which one shows.
 | `sprites/vfx/hit_spark_ember.png` | 192x48 | 4 | 48×48 | centre | Brom's ember impact burst |
 | `sprites/vfx/volt_arc.png` | 480x96 | 5 | 96×96 | left-centre (0, 48) | Volt Arc swipe. Spawned at Kessa anchor +(18, −70) art px. Must stay close/mid range (about 70 art px reach), never a full-screen projectile. |
 | `sprites/vfx/quake_wave.png` | 1152x64 | 6 | 192×64 | bottom-centre | Forge Quake local ground shockwave. Spawned at Brom anchor +(24, 0). Keep it small and local. |
-| `sprites/vfx/dust.png` | 256x32 | 4 | 64×32 | bottom-centre | landing dust (Brom) |
+| `sprites/vfx/dust.png` | 256x32 | 4 | 64×32 | bottom-centre | heavy landing dust (Brom) |
+| `sprites/vfx/dust_small.png` | 128x16 | 4 | 32×16 | bottom-centre | light dust: walk footsteps (both fighters, alternating steps) and Kessa's landing |
+| `sprites/vfx/hit_spark_volt_small.png` | 128x32 | 4 | 32×32 | centre | Kessa's Light-hit spark: a small single spark |
+| `sprites/vfx/hit_spark_ember_small.png` | 128x32 | 4 | 32×32 | centre | Brom's Light-hit spark: a small single spark |
 
 ## Stage — Scrapyard Docks at Dusk (`assets/stage/scrapyard_docks/`)
 
@@ -101,7 +104,19 @@ and `npm run qa` sweeps every camera position at nine aspect ratios.
 
 | File | Size (px) | Notes |
 |---|---|---|
+| `ui/portrait_kessa.png` | 96x96 | Kessa bust portrait, facing right. Used full-size on the VS screen (integer-scaled) and shrunk as the health-bar chip. The game mirrors it for the right-hand side. Keep it an original, abstract 16-bit headshot. |
+| `ui/portrait_brom.png` | 96x96 | Brom bust portrait, same rules as Kessa's. |
 | `ui/font_7x9.png` | 112x27 | Arcade bitmap font: 7×9 cells, 16 per row. Character order is `" !'-.:/?0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"`. Glyphs are white with a 1 px dark outline (the game tints them). |
 
-Health bars, timer, round pips, touch controls, shadows and the debug overlay are drawn
-in code (vector graphics), so they have no image assets.
+Health bars (including the damage ghost), timer, round pips, the round/win banner plate,
+the VS backdrop bands, the combo readout, touch controls, shadows and the debug overlay
+are drawn in code (vector graphics or the bitmap font), so they have no image assets.
+
+## Rim light and fidelity notes for replacement art
+
+- Charged active frames carry a **1 px rim light** outside the silhouette, using a colour already
+  in the palette. Kessa uses cyan-white `#b0f2ff` on Special frames 3–4. Brom uses ember
+  `#ff8a1c` on Heavy frames 3–4 and Special frames 4–5. QA checks for this ring, so replacement
+  art should keep it, or the check in `tests/qa-polish.mjs` must be updated.
+- No opaque pixel may touch the 128×128 frame border. QA rejects clipped frames.
+- Each character must stay within 12–20 colours across all of their sheets (portraits excluded).

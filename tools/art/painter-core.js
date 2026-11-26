@@ -45,8 +45,8 @@
   function shade(ctx, ramp, shape) {
     ctx.fillStyle = ramp.o; shape(1, V(0, 0));
     ctx.fillStyle = ramp.s; shape(0, V(0, 0));
-    ctx.fillStyle = ramp.b; shape(-0.85, V(LIGHT.x, LIGHT.y));
-    if (ramp.h) { ctx.fillStyle = ramp.h; shape(-2.1, V(LIGHT.x * 2.1, LIGHT.y * 2.1)); }
+    ctx.fillStyle = ramp.b; shape(-1.0, V(LIGHT.x * 1.25, LIGHT.y * 1.25));
+    if (ramp.h) { ctx.fillStyle = ramp.h; shape(-2.3, V(LIGHT.x * 2.4, LIGHT.y * 2.4)); }
   }
   const capS = (ctx, a, b, ra, rb) => (g, o) => fillCapsule(ctx, add(a, o), add(b, o), ra + g, rb + g);
   const circS = (ctx, c, r) => (g, o) => fillCircle(ctx, add(c, o), r + g);
@@ -139,6 +139,20 @@
     ctx.putImageData(im, 0, 0);
   }
 
+  // 1px rim of `color` on every transparent pixel touching the silhouette (4-neighbourhood)
+  function rimLight(canvas, color) {
+    const ctx = canvas.getContext('2d'); const w = canvas.width, h = canvas.height;
+    const im = ctx.getImageData(0, 0, w, h); const d = im.data; const [r, g, b] = hex(color);
+    const op = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 0;
+    const ring = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (op(x, y)) continue;
+      if (op(x - 1, y) || op(x + 1, y) || op(x, y - 1) || op(x, y + 1)) ring.push((y * w + x) * 4);
+    }
+    ring.forEach((k) => { d[k] = r; d[k + 1] = g; d[k + 2] = b; d[k + 3] = 255; });
+    ctx.putImageData(im, 0, 0);
+  }
+
   function newCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; return [c, ctx]; }
 
   function renderSheet(frames, fw, fh, drawFn, palette) {
@@ -147,6 +161,7 @@
       const [c, ctx] = newCanvas(fw, fh);
       drawFn(ctx, P, i);
       if (palette) { quantize(c, palette); despeckle(c); }
+      if (P && P.rim) rimLight(c, P.rim);
       sctx.drawImage(c, i * fw, 0);
     });
     return sheet;
@@ -208,7 +223,7 @@
   window.SH = {
     R, V, add, lerp, dd, upv, fwv, norm, rng, hex,
     fillCircle, fillEllipse, fillPoly, fillCapsule, shade, capS, circS, ellS, torsoPts, torsoS,
-    rig, ground, quantize, despeckle, newCanvas, renderSheet,
+    rig, ground, quantize, despeckle, rimLight, newCanvas, renderSheet,
     BAYER, px, rect, line, disc, ellipse, ditherV, checker,
   };
 })();

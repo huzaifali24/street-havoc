@@ -36,6 +36,16 @@ export function installTestHooks(scene: FightScene): void {
         hits: [...scene.hitLog],
         overlay: scene.overlay.enabled,
         spriteScales: scene.sprites.map((s) => [s.scaleX, s.scaleY]),
+        hudBottom: scene.hud.bottom,
+        chips: scene.hud.chipBounds(),
+        banner: scene.hud.bannerState(), bannerRects: scene.hud.bannerRects(),
+        combo: { ...scene.hud.combo, visible: scene.hud.comboVisible, rect: scene.hud.comboRect() },
+        trail: [...scene.hud.trail],
+        shake: { left: scene.shakeLeft, px: scene.shakePx },
+        vs: { visible: scene.vs.visible, t: scene.vs.t, rects: scene.vs.visible ? scene.vs.rects() : [] },
+        vfxLog: [...scene.vfxLog],
+        lastQuote: scene.lastQuote,
+        winQuotes: scene.fighters.map((f) => f.cfg.winQuotes),
         layerScales: scene.stage.layers.map((l) => [l.name, l.img.scaleX, l.img.scaleY]),
       };
     },
@@ -52,7 +62,8 @@ export function installTestHooks(scene: FightScene): void {
       if (o.p1x != null) a.x = o.p1x; if (o.p2x != null) b.x = o.p2x;
       if (o.hp) { a.hp = o.hp[0]; b.hp = o.hp[1]; }
       a.faceToward(b); b.faceToward(a);
-      scene.hud.setAnnounce('');
+      scene.hud.clearBanner();
+      scene.hud.resetRound();
       scene.setPhase('fight');
       scene.hitLog = [];
       scene.camX = cameraCenterX((a.x + b.x) / 2, scene.view.viewW);

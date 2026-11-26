@@ -5,6 +5,8 @@ import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runPolishChecks } from './qa-polish.mjs';
+import { gotoReady } from './scenarios.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:5173/';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'output');
@@ -20,8 +22,7 @@ async function open(query, viewport = { width: 1280, height: 720 }, ctxOpts = {}
   const page = await ctx.newPage();
   page.on('pageerror', (e) => consoleErrors.push(`${query}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(`${query}: ${m.text()}`); });
-  await page.goto(BASE + query);
-  await page.waitForFunction(() => window.__sh16?.ready, null, { timeout: 30000 });
+  await gotoReady(page, BASE + query, consoleErrors);
   return { page, ctx };
 }
 const H = (page, fn, ...args) => page.evaluate(([fn, args]) => window.__sh16[fn](...args), [fn, args]);
@@ -391,10 +392,14 @@ await latencyChecks();
 for (const b of BUCKETS) await visualChecks(b);
 await seamSweep();
 await cpuSmoke();
+if (!process.env.SKIP_POLISH) await runPolishChecks(browser, check, consoleErrors);
 check('No page errors / console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
 
 await browser.close();
 writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 2));
 const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+const base = results.filter((r) => !r.name.startsWith('[polish]')), pol = results.filter((r) => r.name.startsWith('[polish]'));
+console.log(`\nMilestone-1 checks: ${base.filter((r) => r.ok).length}/${base.length} passed`);
+console.log(`Polish-pass checks: ${pol.filter((r) => r.ok).length}/${pol.length} passed`);
+console.log(`${results.length - failed.length}/${results.length} checks passed`);
 process.exit(failed.length ? 1 : 0);
