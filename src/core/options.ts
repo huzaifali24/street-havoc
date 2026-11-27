@@ -6,6 +6,8 @@
 //   ?hitboxes=1         start with the overlay visible
 //   ?test=1             exposes window.__sh16 test hooks (always on in dev builds)
 //   ?seed=N             CPU RNG seed
+//   ?mute=1|0           start muted / unmuted (otherwise the in-session mute setting is kept)
+//   ?volume=0..1        master volume (default 0.8)
 export type CpuMode = 'p2' | 'off' | 'none';
 export interface GameOptions {
   p1: 'kessa' | 'brom';
@@ -16,6 +18,9 @@ export interface GameOptions {
   test: boolean;
   seed: number;
   touch: boolean;
+  /** null = not given in the URL (keep the session's last mute setting) */
+  mute: boolean | null;
+  volume: number;
 }
 
 export function readOptions(): GameOptions {
@@ -33,5 +38,7 @@ export function readOptions(): GameOptions {
     test: dev || q.get('test') === '1',
     seed: Number(q.get('seed') ?? 1234) || 1234,
     touch: q.get('touch') !== '0',
+    mute: q.get('mute') === '1' ? true : q.get('mute') === '0' ? false : null,
+    volume: q.get('volume') != null ? Math.max(0, Math.min(1, Number(q.get('volume')) || 0)) : 0.8,
   };
 }

@@ -5,6 +5,8 @@ import type { FightScene } from '../scenes/FightScene';
 import type { Buttons, ButtonName } from '../core/Input';
 import { assetProblems } from '../scenes/BootScene';
 import { allAssets } from '../assets/manifest';
+import { SOUND_NAMES } from '../audio/patches';
+import { SoundEngine } from '../audio/SoundEngine';
 import { FLOOR_Y, BAND_TOP, BAND_BOTTOM, cameraCenterX } from '../core/world';
 
 export function installTestHooks(scene: FightScene): void {
@@ -46,6 +48,7 @@ export function installTestHooks(scene: FightScene): void {
         vfxLog: [...scene.vfxLog],
         lastQuote: scene.lastQuote,
         winQuotes: scene.fighters.map((f) => f.cfg.winQuotes),
+        audio: { state: scene.audio.state, muted: scene.audio.muted, volume: scene.audio.volume, log: [...scene.sfxLog] },
         layerScales: scene.stage.layers.map((l) => [l.name, l.img.scaleX, l.img.scaleY]),
       };
     },
@@ -74,6 +77,18 @@ export function installTestHooks(scene: FightScene): void {
     worldToScreen: toScreen,
     touchTargets() { return { stick: scene.touch.stickCenter(), light: scene.touch.buttonCenter('light'), heavy: scene.touch.buttonCenter('heavy'), special: scene.touch.buttonCenter('special') }; },
     manifest() { return allAssets(); },
+    /** max output RMS sampled every animation frame for `ms` milliseconds */
+    async audioPeak(ms = 300) {
+      const end = performance.now() + ms; let peak = 0;
+      while (performance.now() < end) { peak = Math.max(peak, scene.audio.level()); await new Promise((r) => requestAnimationFrame(r)); }
+      return peak;
+    },
+    playSound(name: string) { return scene.audio.play(name as never); },
+    /** deterministic offline render of one patch through the real mix chain */
+    measureSound(name: string) { return SoundEngine.measure(name as never); },
+    soundNames() { return [...SOUND_NAMES]; },
+    toggleMute() { scene.toggleMute(); return scene.audio.muted; },
+    muteTarget() { return scene.touch.muteCenter(); },
     lastPress(side: number) { return { ...scene.inputs[side].lastPressTick }; },
   };
   (window as unknown as { __sh16: typeof api }).__sh16 = api;

@@ -16,6 +16,9 @@ import { TouchControls } from '../ui/TouchControls';
 import { VsScreen, VS_TICKS } from '../ui/VsScreen';
 import { HitboxOverlay } from '../debug/HitboxOverlay';
 import { installTestHooks } from '../debug/TestHooks';
+import { SoundEngine } from '../audio/SoundEngine';
+import type { SoundName } from '../audio/patches';
+import type { AudioFileKey } from '../audio/audioManifest';
 
 type Phase = 'vs' | 'intro' | 'fight' | 'ko' | 'timeup' | 'roundEnd' | 'matchEnd';
 
@@ -55,6 +58,9 @@ export class FightScene extends Phaser.Scene {
   combo = { attacker: -1, count: 0, lastTick: -999 };
   vfxLog: { tick: number; key: string; x: number; y: number }[] = [];
   lastQuote = '';
+  audio!: SoundEngine;
+  /** every sound trigger with the game tick it fired on (QA checks these hooks) */
+  sfxLog: { tick: number; name: string; rendered: boolean }[] = [];
   private quoteSeed = 1;
   tickCount = 0;
   hitstop = 0;
@@ -76,6 +82,7 @@ export class FightScene extends Phaser.Scene {
 
   create(): void {
     this.opts = readOptions();
+    this.audio = new SoundEngine({ muted: this.opts.mute, volume: this.opts.volume });
     const cfgOf = (id: string) => FIGHTERS.find((f) => f.id === id)!;
     this.fighters = [new Fighter(cfgOf(this.opts.p1), 0), new Fighter(cfgOf(this.opts.p2), 1)];
 
@@ -96,6 +103,9 @@ export class FightScene extends Phaser.Scene {
 
     this.hud = new Hud(this, addU, this.fighters);
     this.touch = new TouchControls(this, addU);
+    this.touch.setMuted(this.audio.muted);
+    this.touch.onMuteTap = () => this.toggleMute();
+    this.touch.onButtonPress = () => this.sfx('ui_press');
     this.touch.visible = this.opts.touch;
     this.vs = new VsScreen(this, addU, this.fighters);
     this.quoteSeed = (this.opts.seed * 2654435761) >>> 0 || 1;
@@ -121,6 +131,7 @@ export class FightScene extends Phaser.Scene {
     const onDown = (e: KeyboardEvent) => {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
       if ((e.code === 'F2' || e.code === 'Backquote') && this.opts.debugAllowed) { e.preventDefault(); this.overlay.toggle(); return; }
+      if (e.code === 'KeyM' && !e.repeat) { this.toggleMute(); return; }
       this.keyboards.forEach((k) => k.keyDown(e.code));
     };
     const onUp = (e: KeyboardEvent) => this.keyboards.forEach((k) => k.keyUp(e.code));
@@ -193,8 +204,8 @@ export class FightScene extends Phaser.Scene {
         break;
       case 'intro':
         // banner flashes in/out: ROUND N, then FIGHT!; fighters stay locked until FIGHT! has cleared
-        if (t === 1) this.hud.showBanner(`ROUND ${this.round}`, 0xfff4c4, { sub: this.round === 3 ? 'FINAL ROUND' : '', hold: 44 });
-        if (t === 60) this.hud.showBanner('FIGHT!', 0xf6a24a, { hold: 26 });
+        if (t === 1) { this.hud.showBanner(`ROUND ${this.round}`, 0xfff4c4, { sub: this.round === 3 ? 'FINAL ROUND' : '', hold: 44 }); this.sfx('stinger_round'); this.startMusic(); }
+        if (t === 60) { this.hud.showBanner('FIGHT!', 0xf6a24a, { hold: 26 }); this.sfx('stinger_fight'); }
         if (t > 61 && !this.hud.bannerState()) this.setPhase('fight');
         break;
       case 'fight':
@@ -214,6 +225,7 @@ export class FightScene extends Phaser.Scene {
             const wf = this.fighters[w];
             wf.pushVx = 0; wf.win();
             this.hud.wins[w]++;
+            this.sfx('ui_pip');
             this.lastQuote = this.pickQuote(wf.cfg.winQuotes);
             this.hud.showBanner(`${wf.cfg.name} WINS`, wf.cfg.hudColor, { quote: this.lastQuote });
           } else this.hud.showBanner('DRAW', 0xfff4c4);
@@ -223,14 +235,43 @@ export class FightScene extends Phaser.Scene {
           if (champ >= 0) {
             const cf = this.fighters[champ];
             this.hud.showBanner(`${cf.cfg.name} WINS`, cf.cfg.hudColor, { sub: 'PRESS ANY ATTACK TO REMATCH', quote: this.lastQuote });
+            if (!this.audio.playFile('music_victory', 'music')) this.sfx('stinger_victory');
+            else this.sfxLog.push({ tick: this.tickCount, name: 'stinger_victory', rendered: true });
             this.setPhase('matchEnd');
           } else { this.round++; this.startRound(); }
         }
         break;
       case 'matchEnd':
-        if (t > 30 && this.inputs.some((i) => i.consume('light') || i.consume('heavy') || i.consume('special'))) this.startMatch();
+        if (t > 30 && this.inputs.some((i) => i.consume('light') || i.consume('heavy') || i.consume('special'))) { this.sfx('ui_confirm'); this.startMatch(); }
         break;
     }
+  }
+
+  /** Fire a procedural sound and record the trigger (rendered = actually audible right now). */
+  sfx(name: SoundName): void {
+    const rendered = this.audio.play(name);
+    this.sfxLog.push({ tick: this.tickCount, name, rendered });
+    if (this.sfxLog.length > 400) this.sfxLog.splice(0, this.sfxLog.length - 400);
+  }
+
+  /** Character vocal: a produced voice line if one exists (docs/REQUIRED_AUDIO.md), else the synth stand-in. */
+  private voice(f: Fighter, kind: 'effort' | 'hurt' | 'ko'): void {
+    const key = `voice_${f.cfg.id}_${kind}` as AudioFileKey;
+    if (this.audio.playFile(key, 'voice')) { this.sfxLog.push({ tick: this.tickCount, name: key, rendered: true }); return; }
+    if (kind === 'effort') this.sfx(`grunt_${f.cfg.id}` as SoundName);
+    else if (kind === 'hurt') this.sfx(`hurt_${f.cfg.id}` as SoundName);
+    // no synthesized KO line: the K.O. stinger covers it until real voice exists
+  }
+
+  private startMusic(): void {
+    this.audio.startLoop('music_scrapyard_docks', 'music');
+    this.audio.startLoop('crowd_ambience', 'foley');
+  }
+
+  toggleMute(): void {
+    const m = this.audio.toggleMute();
+    this.touch.setMuted(m);
+    if (!m) this.sfx('ui_confirm');
   }
 
   private pickQuote(list: string[]): string {
@@ -266,8 +307,11 @@ export class FightScene extends Phaser.Scene {
   private handleEvents(f: Fighter): void {
     for (const e of f.events) {
       if (e.type === 'vfx') this.spawnVfx(e.key, e.x, e.y, e.flip, e.frameTicks, e.behind ? 8 : 20);
-      if (e.type === 'land') this.spawnVfx(f.cfg.dust.land, e.x, e.y, false, 4, 9);
-      if (e.type === 'step') this.spawnVfx(f.cfg.dust.step, e.x, e.y, f.facing < 0, 3, 9);
+      if (e.type === 'land') { this.spawnVfx(f.cfg.dust.land, e.x, e.y, false, 4, 9); this.sfx(`land_${f.cfg.id}` as SoundName); }
+      if (e.type === 'step') { this.spawnVfx(f.cfg.dust.step, e.x, e.y, f.facing < 0, 3, 9); this.sfx(`step_${f.cfg.id}` as SoundName); }
+      if (e.type === 'attackStart' && e.kind !== 'light') this.voice(f, 'effort');
+      // whiff: the attack's active window just ended without connecting
+      if (e.type === 'attackFrame' && e.phase === 'recovery' && f.attack && f.attack.phases[e.frame - 1] === 'active' && !f.attackHasHit) this.sfx('whiff');
     }
     // afterimages on active frames of selected attacks
     if (f.state === 'attack' && f.attackKind && f.cfg.afterimages.includes(f.attackKind) && f.phase === 'active' && this.tickCount % 2 === 0) {
@@ -314,6 +358,9 @@ export class FightScene extends Phaser.Scene {
       atk.attackHasHit = true;
       const atWall = def.x <= WALL_MARGIN + 2 || def.x >= STAGE_W - WALL_MARGIN - 2;
       def.takeHit(A, atk.x);
+      this.sfx(`hit_${kind}_${atk.cfg.id}` as SoundName);
+      if (A.weight === 'heavy' && def.hp > 0) this.voice(def, 'hurt');
+      if (def.hp <= 0) this.voice(def, 'ko');
       if (atWall) atk.pushVx = -Math.sign(def.x - atk.x || atk.facing) * A.knockback * 0.6;
       this.hitstop = Math.max(this.hitstop, A.hitstop);
       if (A.shake) { this.shakeLeft = A.shake.ticks; this.shakePx = A.shake.px; }
@@ -332,6 +379,7 @@ export class FightScene extends Phaser.Scene {
         this.roundWinner = atk.side;
         this.hitstop = 24; // dramatic KO freeze
         this.hud.showBanner('K.O.', 0xff5a3c);
+        this.sfx('stinger_ko');
         this.setPhase('ko');
       }
     }

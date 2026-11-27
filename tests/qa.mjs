@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runPolishChecks } from './qa-polish.mjs';
+import { runAudioChecks } from './qa-audio.mjs';
 import { gotoReady, withTest } from './scenarios.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:5173/';
@@ -393,13 +394,15 @@ for (const b of BUCKETS) await visualChecks(b);
 await seamSweep();
 await cpuSmoke();
 if (!process.env.SKIP_POLISH) await runPolishChecks(browser, check, consoleErrors);
+if (!process.env.SKIP_AUDIO) await runAudioChecks(browser, check, consoleErrors);
 check('No page errors / console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
 
 await browser.close();
 writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 2));
 const failed = results.filter((r) => !r.ok);
-const base = results.filter((r) => !r.name.startsWith('[polish]')), pol = results.filter((r) => r.name.startsWith('[polish]'));
+const base = results.filter((r) => !r.name.startsWith('[polish]') && !r.name.startsWith('[audio]')), pol = results.filter((r) => r.name.startsWith('[polish]')), aud = results.filter((r) => r.name.startsWith('[audio]'));
 console.log(`\nMilestone-1 checks: ${base.filter((r) => r.ok).length}/${base.length} passed`);
 console.log(`Polish-pass checks: ${pol.filter((r) => r.ok).length}/${pol.length} passed`);
+console.log(`Audio checks: ${aud.filter((r) => r.ok).length}/${aud.length} passed`);
 console.log(`${results.length - failed.length}/${results.length} checks passed`);
 process.exit(failed.length ? 1 : 0);

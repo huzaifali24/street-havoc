@@ -12,6 +12,7 @@ const game = new Phaser.Game({
   roundPixels: true,
   scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
   input: { activePointers: 4 },
+  audio: { noAudio: true },   // all audio goes through src/audio/SoundEngine.ts
   fps: { target: 60 },
   scene: [BootScene, FightScene],
 });
