@@ -11,7 +11,8 @@
     "art:preview": "node tools/art/generate.mjs --preview",
     "typecheck": "tsc --noEmit",
     "qa": "node tests/qa.mjs",
-    "screenshots": "node tests/screenshots.mjs"
+    "screenshots": "node tests/screenshots.mjs",
+    "qa:prod": "vite build && node tests/run-against-preview.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.1",

@@ -40,9 +40,9 @@ At boot the game checks every file's dimensions against the manifest and logs an
 | `sprites/kessa/walk.png` | 1024x128 | 8 | 5 each (loop) | fighting-stance shuffle, used forward and back |
 | `sprites/kessa/jump.png` | 384x128 | 3 | picked by velocity | 0 rise · 1 apex (floaty) · 2 fall |
 | `sprites/kessa/land.png` | 128x128 | 1 | 3 | landing crouch |
-| `sprites/kessa/light.png` | 640x128 | 5 | 3,2,3,4,5 | **Snap Kick**: W W **I** R R (low kick) |
-| `sprites/kessa/heavy.png` | 896x128 | 7 | 4,4,3,3,3,6,8 | **Rising Spin**: W W W **I I** R R (heel kick at chest/head height) |
-| `sprites/kessa/special.png` | 1024x128 | 8 | 4,4,4,3,3,5,6,7 | **Volt Arc**: W W W **I I** R R R (arm sweep; arc is a separate VFX) |
+| `sprites/kessa/light.png` | 896x128 | 7 | 2,2,1,3,3,3,3 | **Snap Kick**: W(coil) W W **I**(stretched) R(overshoot) R R (low kick) |
+| `sprites/kessa/heavy.png` | 1152x128 | 9 | 4,3,2,2,3,3,4,5,5 | **Rising Spin**: W(coil) W W W(**smear**) **I**(stretched) **I** R(overshoot) R R (heel kick at chest/head height) |
+| `sprites/kessa/special.png` | 1408x128 | 11 | 4,4,4,3,3,3,3,3,3,3,3 | **Volt Arc**: W(coil) W W **I**(stretched) **I** R(overshoot) R×5 (arm sweep; arc is a separate VFX) |
 | `sprites/kessa/hurt.png` | 384x128 | 3 | game-driven | 0 light flinch · 1 heavy recoil · 2 recovering |
 | `sprites/kessa/defeat.png` | 640x128 | 5 | 8,8,8,10,hold | collapse to one knee (last frame held) |
 | `sprites/kessa/win.png` | 512x128 | 4 | 8,8,10,hold | cocky finger-point |
@@ -55,15 +55,16 @@ At boot the game checks every file's dimensions against the manifest and logs an
 | `sprites/brom/walk.png` | 768x128 | 6 | 7 each (loop) | plodding, visible weight |
 | `sprites/brom/jump.png` | 384x128 | 3 | picked by velocity | 0 rise · 1 apex · 2 fall (short hop) |
 | `sprites/brom/land.png` | 128x128 | 1 | 9 | heavy landing squash (dust VFX spawns) |
-| `sprites/brom/light.png` | 640x128 | 5 | 3,3,3,4,6 | **Hook**: W W **I** R R (quick short jab) |
-| `sprites/brom/heavy.png` | 896x128 | 7 | 7,7,8,4,3,16,14 | **Anvil Drop**: W W W **I I** R R (big overhead wind-up, long recovery) |
-| `sprites/brom/special.png` | 1152x128 | 9 | 5,5,5,4,4,4,9,10,10 | **Forge Quake**: crouch, hop, apex, stomp (W×4), **I I** stomp impact, R R R. The hop is drawn inside the frame (feet stay near row 124 except frames 1–3). |
+| `sprites/brom/light.png` | 896x128 | 7 | 2,2,2,3,3,3,4 | **Hook**: W(coil) W W(**smear**) **I**(stretched) R(overshoot) R R (quick short jab) |
+| `sprites/brom/heavy.png` | 1152x128 | 9 | 7,7,8,4,3,6,8,8,8 | **Anvil Drop**: W(coil: arms back + down past vertical) W W **I**(stretched) **I** R(overshoot) R R R (long recovery) |
+| `sprites/brom/special.png` | 1408x128 | 11 | 5,5,5,4,4,4,5,6,6,6,6 | **Forge Quake**: coil-crouch, hop, apex, stomp (W×4), **I I** stomp impact, R(overshoot) R×4. The hop is drawn inside the frame (feet stay near row 124 except frames 1–3). |
 | `sprites/brom/hurt.png` | 384x128 | 3 | game-driven | 0 barely-staggers (light hits) · 1 real flinch · 2 recovering |
 | `sprites/brom/defeat.png` | 640x128 | 5 | 12,12,12,12,hold | slow topple backwards (last frame lying, held) |
 | `sprites/brom/win.png` | 512x128 | 4 | 16,12,30,hold | arms folded, slow single nod |
 
 W = wind-up (no hitbox), **I** = impact (hitbox active, 2–3 tick hit-stop on connect),
-R = recovery (vulnerable). Hit-react frames are chosen by the game: hit weight picks the frames,
+R = recovery (vulnerable). Coil = anticipation counter-move; overshoot = follow-through past the impact pose; smear = one
+solid swept limb shape on the fastest in-between frame (docs/ANIMATION_CRAFT.md). Hit-react frames are chosen by the game: hit weight picks the frames,
 and how far through the stun picks which one shows.
 
 ## VFX sheets (`assets/sprites/vfx/`)

@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runPolishChecks } from './qa-polish.mjs';
-import { gotoReady } from './scenarios.mjs';
+import { gotoReady, withTest } from './scenarios.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:5173/';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'output');
@@ -22,7 +22,7 @@ async function open(query, viewport = { width: 1280, height: 720 }, ctxOpts = {}
   const page = await ctx.newPage();
   page.on('pageerror', (e) => consoleErrors.push(`${query}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(`${query}: ${m.text()}`); });
-  await gotoReady(page, BASE + query, consoleErrors);
+  await gotoReady(page, BASE + withTest(query), consoleErrors);
   return { page, ctx };
 }
 const H = (page, fn, ...args) => page.evaluate(([fn, args]) => window.__sh16[fn](...args), [fn, args]);

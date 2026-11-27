@@ -139,8 +139,10 @@
     const shF = add(shBase, fw, D.shOff), shB = add(shBase, fw, -D.shOff);
     const hipF = add(hip, fw, D.hipOff), hipB = add(hip, fw, -D.hipOff);
     const limb = (o, ang, l1, l2) => { const m = add(o, dd(ang[0]), l1); const e = add(m, dd(ang[1]), l2); return [o, m, e]; };
-    const legF = limb(hipF, P.lF, D.thigh, D.shin), legB = limb(hipB, P.lB, D.thigh, D.shin);
-    const armF = limb(shF, P.aF, D.uarm, D.farm), armB = limb(shB, P.aB, D.uarm, D.farm);
+    // squash & stretch: P.stretch = { lF, lB, aF, aB } multiplies that limb's segment lengths (impact frames)
+    const st = (k) => (P.stretch && P.stretch[k]) || 1;
+    const legF = limb(hipF, P.lF, D.thigh * st('lF'), D.shin * st('lF')), legB = limb(hipB, P.lB, D.thigh * st('lB'), D.shin * st('lB'));
+    const armF = limb(shF, P.aF, D.uarm * st('aF'), D.farm * st('aF')), armB = limb(shB, P.aB, D.uarm * st('aB'), D.farm * st('aB'));
     const toeF = add(legF[2], dd(P.fF == null ? 90 : P.fF), D.foot);
     const toeB = add(legB[2], dd(P.fB == null ? 88 : P.fB), D.foot);
     const fistF = add(armF[2], norm(armF[1], armF[2]), D.rFist * 0.55);

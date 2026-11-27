@@ -43,23 +43,28 @@ tablet target.
    procedure, end-of-session report format.
 
 ## Active milestone
-**Priority right now: `docs/CHARACTER_REDESIGN.md`.** The fighters read as
-a bare ball-and-stick rig, not designed characters ("too basic," user
-feedback). Fix that first — it's a silhouette/costume redesign in
-`tools/art/painter-fighters.js`, staying procedural, not a switch to
-hand-drawn art. Read that doc before touching anything.
+**Priority order, chosen by the user, work them one at a time, don't
+combine or skip ahead:**
+1. `docs/ANIMATION_CRAFT.md` — anticipation, squash/stretch, smear frames,
+   secondary motion (hair/apron lag), more frames per attack. **Start
+   here.**
+2. `docs/AUDIO_DIRECTION.md` — procedural SFX/stingers, `docs/REQUIRED_AUDIO.md`
+   for music/voice that needs real production.
+3. Hit feedback & cinematic moments (hit-flash color, blocked-vs-clean hit
+   distinction, a camera punch-in moment on Specials) — not yet written up
+   in a doc; ask the user for a brief before starting this one.
+4. Mechanical depth (blocking, a throw, a super meter) — not yet written
+   up; ask for a brief first.
+5. Presentation ritual (character select, stage intro pan, win stats,
+   attract-mode demo loop) — not yet written up; ask for a brief first.
 
-The `docs/ART_DIRECTION.md` presentation-layer work (VS screen, round
-banner, combo counter, win quotes, crowd silhouette) is already
-implemented but uncommitted and not fully verified — one QA check fails
-because `assets/REQUIRED_ASSETS.md` wasn't updated for the new VFX/portrait
-files it added. Fix that doc drift and get back to 186/186 passing
-*before* or alongside the character redesign, whichever is cleaner, then
-commit both together once verified.
+Before starting #1: confirm `docs/CHARACTER_REDESIGN.md`'s work is
+actually committed and the aspect-ratio/match-end screenshots were
+regenerated against the new art (they were stale as of the last check —
+verify, don't assume).
 
-Do not start real-device testing, Capacitor packaging, audio/sound, new
-gameplay systems (blocking, meter, throws), or roster/stage expansion yet
-— those are queued for after the characters are fixed, on request.
+Don't start real-device testing, Capacitor packaging, or roster/stage
+expansion yet.
 
 ## Current status
 Milestone 1 vertical slice built (Scrapyard Docks at Dusk, Kessa vs Brom, best-of-3,

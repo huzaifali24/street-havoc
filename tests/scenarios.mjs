@@ -2,6 +2,8 @@
 // presentation states: VS screen, round banner, combo counter, win quote, match end.
 // Used by tests/qa.mjs (assertions) and tests/screenshots.mjs (captures).
 export const BASE = process.env.BASE || 'http://localhost:5173/';
+/** Production builds only expose the test hooks / debug overlay when asked via the URL. */
+export const withTest = (query) => (query.includes('?') ? query + '&' : (query || '') + '?') + 'test=1&debug=1';
 
 export const H = (page, fn, ...args) => page.evaluate(([fn, args]) => window.__sh16[fn](...args), [fn, args]);
 export const raf = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -33,7 +35,7 @@ export async function openPaused(browser, query, viewport, errors) {
     page.on('pageerror', (e) => errors.push(`${query}: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(`${query}: ${m.text()}`); });
   }
-  await gotoReady(page, BASE + query, errors);
+  await gotoReady(page, BASE + withTest(query), errors);
   await H(page, 'pause');
   return { page, ctx };
 }
