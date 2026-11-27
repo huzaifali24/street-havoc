@@ -88,7 +88,7 @@
     fctx.setTransform(Pt.zoom, 0, 0, Pt.zoom, S * 0.5 - J.head.x * Pt.zoom, S * 0.36 - J.head.y * Pt.zoom);
     F.draw(fctx, Pt.pose, 0);
     fctx.setTransform(1, 0, 0, 1, 0, 0);
-    SH.quantize(fc, F.palette); SH.despeckle(fc);
+    SH.quantize(fc, F.palette); SH.despeckle(fc); SH.exteriorOutline(fc, F.palette[0]);
     ctx.drawImage(fc, 0, 0);
     // frame
     ctx.fillStyle = '#0a0814'; ctx.fillRect(0, 0, S, 2); ctx.fillRect(0, S - 2, S, 2); ctx.fillRect(0, 0, 2, S); ctx.fillRect(S - 2, 0, 2, S);
@@ -104,7 +104,7 @@
       const F = SH.fighters[id];
       for (const [anim, poses] of Object.entries(F.anims)) {
         if (only && !(`sprites/${id}/${anim}.png`).includes(only)) continue;
-        push(`sprites/${id}/${anim}.png`, SH.renderSheet(poses, 128, 128, F.draw, F.palette), poses.length);
+        push(`sprites/${id}/${anim}.png`, SH.renderSheet(poses, 128, 128, F.draw, F.palette, { outline: F.palette[0] }), poses.length);
       }
     }
     if (SH.vfx) for (const v of SH.vfx.list()) { if (only && !v.path.includes(only)) continue; push(v.path, v.render(), v.frames); }
@@ -128,7 +128,7 @@
       rows.forEach(([anim, poses], r) => {
         ctx.fillStyle = r % 2 ? '#2c2240' : '#34284a'; ctx.fillRect(0, r * 128 * S, c.width, 128 * S);
         ctx.fillStyle = '#4e4760'; ctx.fillRect(0, r * 128 * S + 124 * S, c.width, 4 * S);
-        const sheet = SH.renderSheet(poses, 128, 128, F.draw, F.palette);
+        const sheet = SH.renderSheet(poses, 128, 128, F.draw, F.palette, { outline: F.palette[0] });
         ctx.drawImage(sheet, 0, 0, sheet.width, 128, 0, r * 128 * S, sheet.width * S, 128 * S);
         ctx.fillStyle = '#ffffff'; ctx.font = '20px monospace'; ctx.fillText(anim, 6, r * 128 * S + 22);
         for (let i = 1; i < poses.length; i++) { ctx.fillStyle = '#00000055'; ctx.fillRect(i * 128 * S, r * 128 * S, 1, 128 * S); }

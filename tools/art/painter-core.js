@@ -65,6 +65,68 @@
   }
   const torsoS = (ctx, hip, t, L, wf, wb) => (g, o) => fillPoly(ctx, torsoPts(add(hip, o), t, L, wf, wb, g));
 
+  // ---------- costume-silhouette shapes (character redesign) ----------
+  // A "shape" is pathFn(ctx, ox, oy): builds a closed path offset by (ox, oy).
+  // shadeShape fills it in 3 bands — shadow (away from light), base, highlight (toward light) —
+  // using clipped offset copies of the same silhouette, then strokes a ~1px outline.
+  function shadeShape(ctx, ramp, pathFn, k) {
+    k = k || 1;
+    const L = LIGHT;
+    pathFn(ctx, 0, 0); ctx.fillStyle = ramp.s; ctx.fill();
+    ctx.save();
+    pathFn(ctx, 0, 0); ctx.clip();
+    pathFn(ctx, L.x * 1.6 * k, L.y * 1.6 * k); ctx.fillStyle = ramp.h || ramp.b; ctx.fill();
+    pathFn(ctx, -L.x * 1.1 * k, -L.y * 1.1 * k); ctx.clip();
+    pathFn(ctx, L.x * 1.6 * k, L.y * 1.6 * k); ctx.fillStyle = ramp.b; ctx.fill();
+    ctx.restore();
+    pathFn(ctx, 0, 0); ctx.strokeStyle = ramp.o; ctx.lineWidth = 1.25; ctx.lineJoin = 'round'; ctx.stroke();
+  }
+  /** flat fill + outline (trim bands, plates that don't need 3 bands) */
+  function flatShape(ctx, color, outline, pathFn) {
+    pathFn(ctx, 0, 0); ctx.fillStyle = color; ctx.fill();
+    if (outline) { ctx.strokeStyle = outline; ctx.lineWidth = 1.1; ctx.lineJoin = 'round'; ctx.stroke(); }
+  }
+  /** tapered limb (sleeve / pant leg) from a (radius ra) to b (radius rb) with rounded joints */
+  const limbPath = (a, b, ra, rb) => (ctx, ox, oy) => {
+    const d = norm(a, b), th = Math.atan2(d.x, -d.y); // angle of the left normal n = (-d.y, d.x)
+    ctx.beginPath();
+    ctx.arc(a.x + ox, a.y + oy, ra, th, th + Math.PI);
+    ctx.arc(b.x + ox, b.y + oy, rb, th + Math.PI, th + Math.PI * 2);
+    ctx.closePath();
+  };
+  /** closed outline through points; points with s:true are hard corners, others are smoothed */
+  const shapePath = (pts) => (ctx, ox, oy) => {
+    const n = pts.length;
+    const P = (i) => pts[(i + n) % n];
+    const mid = (a, b) => V((a.x + b.x) / 2 + ox, (a.y + b.y) / 2 + oy);
+    ctx.beginPath();
+    const start = P(0).s ? V(P(0).x + ox, P(0).y + oy) : mid(P(-1), P(0));
+    ctx.moveTo(start.x, start.y);
+    for (let i = 0; i < n; i++) {
+      const p = P(i), q = P(i + 1);
+      if (p.s) { ctx.lineTo(p.x + ox, p.y + oy); if (!q.s) { const m = mid(p, q); ctx.lineTo(m.x, m.y); } }
+      else { const m = q.s ? V(q.x + ox, q.y + oy) : mid(p, q); ctx.quadraticCurveTo(p.x + ox, p.y + oy, m.x, m.y); }
+    }
+    ctx.closePath();
+  };
+  /** local frame: origin o, x along unit f, y along unit u → (x, y, sharp) world point */
+  const frameAt = (o, f, u) => (x, y, s) => ({ x: o.x + f.x * x + u.x * y, y: o.y + f.y * x + u.y * y, s: !!s });
+
+  // Exterior outline: every opaque pixel on the silhouette boundary becomes the outline colour,
+  // so every frame has one consistent 1px dark outline regardless of how parts overlap.
+  function exteriorOutline(canvas, color) {
+    const ctx = canvas.getContext('2d'); const w = canvas.width, h = canvas.height;
+    const im = ctx.getImageData(0, 0, w, h); const d = im.data; const [r, g, b] = hex(color);
+    const op = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 0;
+    const edge = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!op(x, y)) continue;
+      if (!op(x - 1, y) || !op(x + 1, y) || !op(x, y - 1) || !op(x, y + 1)) edge.push((y * w + x) * 4);
+    }
+    edge.forEach((k) => { d[k] = r; d[k + 1] = g; d[k + 2] = b; });
+    ctx.putImageData(im, 0, 0);
+  }
+
   // ---------- rig ----------
   function rig(P, D) {
     const hip = V(P.x, P.y);
@@ -155,12 +217,13 @@
 
   function newCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; return [c, ctx]; }
 
-  function renderSheet(frames, fw, fh, drawFn, palette) {
+  function renderSheet(frames, fw, fh, drawFn, palette, opts) {
     const [sheet, sctx] = newCanvas(fw * frames.length, fh);
     frames.forEach((P, i) => {
       const [c, ctx] = newCanvas(fw, fh);
       drawFn(ctx, P, i);
       if (palette) { quantize(c, palette); despeckle(c); }
+      if (opts && opts.outline) exteriorOutline(c, opts.outline);
       if (P && P.rim) rimLight(c, P.rim);
       sctx.drawImage(c, i * fw, 0);
     });
@@ -223,7 +286,8 @@
   window.SH = {
     R, V, add, lerp, dd, upv, fwv, norm, rng, hex,
     fillCircle, fillEllipse, fillPoly, fillCapsule, shade, capS, circS, ellS, torsoPts, torsoS,
-    rig, ground, quantize, despeckle, rimLight, newCanvas, renderSheet,
+    rig, ground, quantize, despeckle, rimLight, exteriorOutline, newCanvas, renderSheet,
+    shadeShape, flatShape, limbPath, shapePath, frameAt,
     BAYER, px, rect, line, disc, ellipse, ditherV, checker,
   };
 })();

@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  const { V, add, lerp, dd, upv, fwv, norm, rng, fillCircle, fillEllipse, fillCapsule, shade, capS, circS, ellS, torsoS, rig, ground } = window.SH;
+  const { V, add, lerp, dd, upv, fwv, norm, rng, fillCircle, fillEllipse, fillCapsule, rig, ground } = window.SH;
   const R = Math.PI / 180;
 
   // ======================================================================
@@ -34,84 +34,150 @@
     torsoF: [6, 5, 7.6, 3.6], torsoB: [6, 5, 6.2, 3.8],
   };
 
+  // ---- costume silhouette helpers shared by both fighters ----
+  const { shadeShape, flatShape, limbPath, shapePath, frameAt } = window.SH;
+  const perp = (d) => V(-d.y, d.x);
+  /** a perpendicular that points "up/forward" on screen (thumb side of a fist) */
+  const upSide = (d) => { const n = perp(d); return (n.y < -0.2 || (Math.abs(n.y) <= 0.2 && n.x > 0)) ? n : V(-n.x, -n.y); };
+  /** side-view boot: shaft from `top` to ankle, then foot with flat sole, heel block and arch notch */
+  function bootPaths(top, ankle, toeDir, len, h, shaftR) {
+    const d = toeDir;
+    const dn = perp(d).y > 0 ? perp(d) : V(-perp(d).x, -perp(d).y);   // sole side (down)
+    const F = frameAt(ankle, d, V(-dn.x, -dn.y));                      // x toward toe, y up from sole
+    const sd = norm(top, ankle), sn = perp(sd);
+    const shaft = shapePath([
+      { ...add(top, sn, shaftR + 0.9), s: true }, { ...add(top, sn, -(shaftR + 0.9)), s: true },
+      { ...add(ankle, sn, -(shaftR - 0.2)), s: false }, { ...add(ankle, sn, shaftR - 0.2), s: false },
+    ]);
+    const cuff = shapePath([
+      { ...add(top, sn, shaftR + 0.9), s: true }, { ...add(top, sn, -(shaftR + 0.9)), s: true },
+      { ...add(add(top, sd, 2.0), sn, -(shaftR + 0.6)), s: true }, { ...add(add(top, sd, 2.0), sn, shaftR + 0.6), s: true },
+    ]);
+    const foot = shapePath([
+      F(-3.0, 2.2), F(-3.4, -h + 0.6, 1), F(-0.4, -h + 0.6, 1), F(0.6, -h + 1.6, 1),   // heel block + arch notch
+      F(len - 3, -h + 1.2, 1), F(len, -h + 1.4, 1), F(len + 0.6, -0.4), F(len - 1.6, h - 1.4), F(1.5, h - 0.6),
+    ]);
+    const sole = shapePath([
+      F(-4.4, -h + 0.6, 1), F(-0.2, -h + 0.6, 1), F(-0.2, -h + 2.2, 1), F(-4.4, -h + 2.2, 1),
+    ]);
+    const toeSole = shapePath([F(0.6, -h + 1.4, 1), F(len + 0.6, -h + 1.4, 1), F(len + 1.2, -h + 2.6, 1), F(0.8, -h + 2.8, 1)]);
+    return { shaft, cuff, foot, sole, toeSole };
+  }
+  /** side-view fist: knuckle-squared block with a thumb bump; returns paths in a hand frame */
+  function fistPaths(wr, d, scale) {
+    const n = upSide(d);
+    const G = frameAt(add(wr, d, 2.6 * scale), d, n);
+    const S = (x, y, s) => G(x * scale, y * scale, s);
+    return {
+      G, S,
+      body: shapePath([S(-2.4, 2.4, 1), S(-1.1, 2.9), S(-0.5, 4.1, 1), S(1.0, 3.9), S(2.0, 3.0, 1), S(3.6, 2.0, 1), S(3.9, -1.6, 1), S(2.6, -3.0, 1), S(-2.2, -2.8, 1)]),
+    };
+  }
+
   function kessaLeg(ctx, L, toe, back) {
     const [hip, knee, ankle] = L;
-    const r = back ? KR.suitB : KR.suit, b = back ? KR.bootB : KR.boot;
-    shade(ctx, r, capS(ctx, hip, knee, KD.rThigh[0], KD.rThigh[1]));
-    shade(ctx, r, capS(ctx, knee, ankle, KD.rShin[0], KD.rShin[1]));
-    const bt = lerp(knee, ankle, 0.52);
-    shade(ctx, b, capS(ctx, bt, ankle, KD.rShin[1] + 0.6, KD.rShin[1] + 0.7));
-    shade(ctx, b, capS(ctx, ankle, toe, KD.rFoot, KD.rFoot * 0.75));
-    // yellow-white boot cuff trim
-    ctx.fillStyle = back ? KC.yelS : KC.yelH;
-    fillCapsule(ctx, lerp(knee, ankle, 0.5), lerp(knee, ankle, 0.58), KD.rShin[1] + 0.7, KD.rShin[1] + 0.7);
-    // toe cap
-    ctx.fillStyle = back ? KC.navy : KC.yel;
-    fillCircle(ctx, lerp(ankle, toe, 0.92), 1.2);
+    const suit = back ? KR.suitB : KR.suit, boot = back ? KR.bootB : KR.boot;
+    shadeShape(ctx, suit, limbPath(hip, knee, KD.rThigh[0] - 0.2, KD.rThigh[1] - 0.2));     // tapered pant leg
+    shadeShape(ctx, suit, limbPath(knee, ankle, KD.rShin[0] - 0.4, KD.rShin[1] - 0.6));     // slim lower leg
+    const B = bootPaths(lerp(knee, ankle, 0.4), ankle, norm(ankle, toe), KD.foot + 0.5, KD.rFoot, KD.rShin[1] + 2.0);
+    shadeShape(ctx, boot, B.shaft);
+    shadeShape(ctx, boot, B.foot, 0.8);
+    flatShape(ctx, KC.hairS, null, B.sole); flatShape(ctx, KC.hairS, null, B.toeSole);
+    flatShape(ctx, back ? KC.yelS : KC.yelH, KC.o, B.cuff);                                 // wide yellow-white boot-top cuff
   }
 
   function kessaArm(ctx, A, fist, back, P) {
     const [sh, el, wr] = A;
-    const r = back ? KR.suitB : KR.suit;
-    shade(ctx, r, capS(ctx, sh, el, KD.rUarm[0], KD.rUarm[1]));
-    shade(ctx, r, capS(ctx, el, wr, KD.rFarm[0], KD.rFarm[1]));
-    // glove cuff
-    ctx.fillStyle = back ? KC.yelS : KC.yelH;
-    fillCapsule(ctx, lerp(el, wr, 0.78), lerp(el, wr, 0.92), KD.rFarm[1] + 0.6, KD.rFarm[1] + 0.6);
-    if (!back && P.point) {
-      const d = norm(el, wr);
-      shade(ctx, KR.glove, capS(ctx, fist, add(fist, d, 5.5), 1.3, 1.1));
-    }
-    shade(ctx, back ? KR.gloveB : KR.glove, circS(ctx, fist, KD.rFist));
+    const suit = back ? KR.suitB : KR.suit;
+    const d = norm(el, wr), n = perp(d);
+    shadeShape(ctx, suit, limbPath(sh, el, KD.rUarm[0] + 0.3, KD.rUarm[1]));               // sleeve, wider at shoulder
+    shadeShape(ctx, suit, limbPath(el, wr, KD.rFarm[0], KD.rFarm[1] - 0.2));
+    // wrist cuff band (secondary shade)
+    flatShape(ctx, back ? KC.navyS : KC.navy, KC.o, shapePath([
+      { ...add(lerp(el, wr, 0.8), n, KD.rFarm[1] + 0.7), s: true }, { ...add(wr, n, KD.rFarm[1] + 0.7), s: true },
+      { ...add(wr, n, -(KD.rFarm[1] + 0.7)), s: true }, { ...add(lerp(el, wr, 0.8), n, -(KD.rFarm[1] + 0.7)), s: true },
+    ]));
+    // fingerless glove: navy hand, yellow-white knuckle plate, skin fingertips
+    const H = fistPaths(wr, d, 1.0);
+    shadeShape(ctx, back ? KR.bootB : KR.boot, H.body, 0.7);
+    flatShape(ctx, back ? KC.skinS : KC.skin, null, shapePath([H.S(2.8, 2.1, 1), H.S(3.7, 1.9, 1), H.S(3.8, -1.5, 1), H.S(2.8, -2.4, 1)]));
+    flatShape(ctx, back ? KC.yelS : KC.yelH, KC.o, shapePath([H.S(1.0, 2.9, 1), H.S(2.8, 2.6, 1), H.S(2.8, -2.6, 1), H.S(1.0, -2.8, 1)]));
+    if (!back && P.point) shadeShape(ctx, KR.skin, limbPath(H.S(3.2, 1.0), add(H.S(3.2, 1.0), d, 5.5), 1.3, 1.0), 0.5);
   }
 
   function kessaTorso(ctx, J) {
-    shade(ctx, KR.suit, torsoS(ctx, J.hip, J.t, J.tl, KD.torsoF, KD.torsoB));
-    const u = J.up, f = J.fw;
-    // navy side panel (back seam)
-    ctx.fillStyle = KC.navy;
-    fillCapsule(ctx, add(add(J.hip, u, 3), f, -3.6), add(add(J.hip, u, J.tl - 5), f, -3.8), 1.3, 1.1);
-    // collar
-    ctx.fillStyle = KC.yelH;
-    fillCapsule(ctx, add(add(J.neck, u, -1.2), f, -2.6), add(add(J.neck, u, -2), f, 2.4), 0.9, 0.9);
-    // belt
-    ctx.fillStyle = KC.o;
-    fillCapsule(ctx, add(add(J.hip, u, 4), f, -5.8), add(add(J.hip, u, 4), f, 5.8), 1.9, 1.9);
-    ctx.fillStyle = KC.yelH;
-    fillCapsule(ctx, add(add(J.hip, u, 4.2), f, -5), add(add(J.hip, u, 4.2), f, 5), 1.0, 1.0);
-    // chest bolt emblem (original mark: a 3-step zig)
-    const c = add(add(J.hip, u, J.tl * 0.68), f, 2.6);
+    const T = frameAt(J.hip, J.fw, J.up), L = J.tl;
+    // fitted combat jacket: standing collar + V notch, waist taper, chest, flared hem that cuts up at the side
+    const jacket = [
+      T(-2.6, L + 3.4, 1), T(-4.6, L - 0.4), T(-7.4, L - 3.0, 1), T(-6.6, L * 0.66), T(-4.6, L * 0.4),
+      T(-6.0, L * 0.18), T(-11.0, -2.0), T(-16.4, -8.6, 1), T(-9.4, -7.2), T(-2.6, 1.6, 1), T(1.0, -5.0), T(10.2, -7.0, 1), T(7.2, L * 0.02),
+      T(6.0, L * 0.12), T(4.6, L * 0.38), T(7.6, L * 0.62), T(7.2, L * 0.8), T(8.0, L - 2.6, 1), T(4.8, L - 0.6),
+      T(3.6, L + 3.0, 1), T(1.2, L - 1.8, 1),
+    ];
+    const jp = shapePath(jacket);
+    shadeShape(ctx, KR.suit, jp, 1.1);
+    ctx.save(); jp(ctx, 0, 0); ctx.clip();
+    // navy back panel
+    ctx.fillStyle = KC.navy; fillCapsule(ctx, T(-5.6, L - 5), T(-5.2, 0), 1.6, 1.4);
+    // asymmetric diagonal zip seam: front shoulder -> opposite (back) hip
+    ctx.fillStyle = KC.navyS; fillCapsule(ctx, T(4.4, L - 2.2), T(-3.6, -1.4), 0.55, 0.55);
+    ctx.fillStyle = KC.cyanH; fillCapsule(ctx, T(5.0, L - 2.8), T(-2.8, -1.6), 0.4, 0.4);
+    // chest bolt emblem
+    const c = T(3.4, L * 0.62);
     ctx.fillStyle = KC.yel;
-    fillCapsule(ctx, add(c, u, 2.4), add(add(c, u, 0.2), f, -1.6), 0.8, 0.8);
-    fillCapsule(ctx, add(add(c, u, 0.2), f, -1.6), add(add(c, u, -0.2), f, 1.2), 0.8, 0.8);
-    fillCapsule(ctx, add(add(c, u, -0.2), f, 1.2), add(add(c, u, -2.6), f, -0.4), 0.8, 0.8);
+    fillCapsule(ctx, add(c, J.up, 2.2), add(add(c, J.up, 0.2), J.fw, -1.5), 0.75, 0.75);
+    fillCapsule(ctx, add(add(c, J.up, 0.2), J.fw, -1.5), add(add(c, J.up, -0.2), J.fw, 1.2), 0.75, 0.75);
+    fillCapsule(ctx, add(add(c, J.up, -0.2), J.fw, 1.2), add(add(c, J.up, -2.4), J.fw, -0.4), 0.75, 0.75);
+    ctx.restore();
+    // standing collar in trim colour
+    flatShape(ctx, KC.yelH, KC.o, shapePath([T(-2.6, L + 3.4, 1), T(-1.0, L + 3.4, 1), T(0.4, L - 0.6, 1), T(-2.8, L - 0.4, 1)]));
+    flatShape(ctx, KC.yelH, KC.o, shapePath([T(1.6, L - 0.8, 1), T(3.6, L + 3.0, 1), T(4.6, L - 0.4, 1)]));
+    // hem trim along the flared tails
+    ctx.fillStyle = KC.navy; fillCapsule(ctx, T(-15.4, -8.0), T(-9.8, -6.4), 0.6, 0.6); fillCapsule(ctx, T(1.4, -4.4), T(9.2, -6.2), 0.6, 0.6);
   }
 
   function kessaHead(ctx, J) {
-    const c = J.head, a = J.ht * R, u = upv(J.ht), f = fwv(J.ht);
-    shade(ctx, KR.hair, ellS(ctx, c, 7.3, 8.3, a));
-    const fc = add(add(c, f, 1.9), u, -1.3);
-    shade(ctx, KR.skin, ellS(ctx, fc, 5.5, 6.5, a));
-    // bangs
-    ctx.fillStyle = KC.o; fillEllipse(ctx, add(add(c, u, 4.6), f, 0.6), 6.9, 3.7, a);
-    ctx.fillStyle = KC.hair; fillEllipse(ctx, add(add(c, u, 4.9), f, 0.3), 6.2, 3.0, a);
-    ctx.fillStyle = KC.hairH; fillEllipse(ctx, add(add(c, u, 5.9), f, -1.2), 3.0, 1.1, a);
-    // eye (determined) + brow
-    const eye = add(add(c, f, 4.7), u, 0.4);
+    const Hd = frameAt(J.head, fwv(J.ht), upv(J.ht));
+    // neck
+    shadeShape(ctx, KR.skin, limbPath(J.neck, Hd(0.6, -5), 2.6, 2.4), 0.6);
+    // face/skull profile: brow, nose, lip and a pointed chin -> asymmetric, not a circle
+    shadeShape(ctx, KR.skin, shapePath([
+      Hd(-6.4, 1), Hd(-5.8, 5), Hd(-2.8, 7.6), Hd(1.6, 8), Hd(5, 6.1), Hd(6.2, 3.6), Hd(6.6, 1.6, 1), Hd(6.2, 0.6),
+      Hd(7.5, -1.2, 1), Hd(6.4, -2.2), Hd(6.5, -3.2), Hd(5.6, -4.3), Hd(4.8, -6.2, 1), Hd(1.8, -7.0), Hd(-1.8, -5.4), Hd(-4.2, -2.6),
+    ]), 0.8);
+    // swept hair mass: part of the head silhouette, ends in a forward point over the brow
+    shadeShape(ctx, KR.hair, shapePath([
+      Hd(-7.8, 0.4), Hd(-7.6, 6.2), Hd(-4.0, 9.8), Hd(1.6, 10.4), Hd(6.4, 8.8), Hd(10.6, 5.6, 1), Hd(6.0, 4.6),
+      Hd(3.8, 3.2, 1), Hd(2.4, 4.8), Hd(0.4, 2.4, 1), Hd(-0.6, -1.6), Hd(-2.6, -3.4), Hd(-5.8, -2.4),
+    ]), 0.8);
+    // visor glint across the eye line
+    const eye = Hd(4.7, 0.6);
     ctx.fillStyle = KC.o; ctx.fillRect(Math.round(eye.x) - 3, Math.round(eye.y) - 1, 5, 2);
     ctx.fillStyle = KC.cyanH; ctx.fillRect(Math.round(eye.x) - 2, Math.round(eye.y) - 1, 2, 1);
     ctx.fillStyle = KC.white; ctx.fillRect(Math.round(eye.x), Math.round(eye.y) - 1, 1, 1);
   }
 
+  /** layered ponytail: three overlapping tapered streaks fanned around the pose's hair angles */
   function kessaHair(ctx, J, P) {
-    const u = upv(J.ht), f = fwv(J.ht);
-    let p = add(add(J.head, f, -5.6), u, 3.4);
+    const Hd = frameAt(J.head, fwv(J.ht), upv(J.ht));
+    const base = Hd(-6.4, 3.4);
     const angs = P.hair || [-100, -106, -112, -118];
-    const radii = [3.3, 3.0, 2.5, 1.9, 1.2];
-    const pts = [p]; angs.forEach((a) => { p = add(p, dd(a), 6.2); pts.push(p); });
-    for (let i = 0; i < pts.length - 1; i++) shade(ctx, KR.hair, capS(ctx, pts[i], pts[i + 1], radii[i], radii[i + 1]));
-    ctx.fillStyle = KC.o; fillCircle(ctx, add(pts[0], dd(angs[0]), 1.2), 2.4);
-    ctx.fillStyle = KC.yel; fillCircle(ctx, add(pts[0], dd(angs[0]), 1.2), 1.6);
+    const streak = (spread, lenK, w0) => {
+      const pts = [base]; let p = base;
+      angs.forEach((a, i) => { p = add(p, dd(a + spread * (i + 1) / angs.length), 6.2 * lenK); pts.push(p); });
+      const left = [], right = [];
+      pts.forEach((q, i) => {
+        if (i === pts.length - 1) return;
+        const dir = norm(q, pts[i + 1]), n = perp(dir), w = w0 * (1 - i / (pts.length - 1)) + 0.4;
+        left.push({ ...add(q, n, w), s: false }); right.unshift({ ...add(q, n, -w), s: false });
+      });
+      return shapePath([...left, { ...pts[pts.length - 1], s: true }, ...right]);
+    };
+    shadeShape(ctx, KR.hair, streak(30, 0.74, 2.4), 0.6);
+    shadeShape(ctx, KR.hair, streak(-24, 0.88, 2.8), 0.6);
+    shadeShape(ctx, KR.hair, streak(2, 1.0, 3.4), 0.7);
+    ctx.fillStyle = KC.o; fillCircle(ctx, add(base, dd(angs[0]), 1.2), 2.5);
+    ctx.fillStyle = KC.yel; fillCircle(ctx, add(base, dd(angs[0]), 1.2), 1.7);
   }
 
   function sparks(ctx, c, n, size, seed) {
@@ -133,8 +199,8 @@
     kessaHair(ctx, J, P);
     kessaArm(ctx, J.armB, J.fistB, true, P);
     kessaLeg(ctx, J.legB, J.toeB, true);
-    kessaTorso(ctx, J);
     kessaLeg(ctx, J.legF, J.toeF, false);
+    kessaTorso(ctx, J);          // jacket hem overlaps the tops of both legs
     kessaHead(ctx, J);
     kessaArm(ctx, J.armF, J.fistF, false, P);
     if (P.spark) sparks(ctx, J.fistF, P.spark, 8 + P.spark, 100 + i * 7);
@@ -249,80 +315,121 @@
 
   function bromLeg(ctx, L, toe, back, glow) {
     const [hip, knee, ankle] = L;
-    shade(ctx, back ? BRr.pantsB : BRr.pants, capS(ctx, hip, knee, BD.rThigh[0], BD.rThigh[1]));
-    shade(ctx, back ? BRr.pantsB : BRr.pants, capS(ctx, knee, ankle, BD.rShin[0], BD.rShin[1]));
-    const bt = lerp(knee, ankle, 0.45);
-    shade(ctx, back ? BRr.chB : BRr.ch, capS(ctx, bt, ankle, BD.rShin[1] + 0.8, BD.rShin[1] + 1.0));
-    shade(ctx, back ? BRr.chB : BRr.ch, capS(ctx, ankle, toe, BD.rFoot, BD.rFoot * 0.85));
-    // ember sole seam
+    const pants = back ? BRr.pantsB : BRr.pants, boot = back ? BRr.chB : BRr.ch;
+    shadeShape(ctx, pants, limbPath(hip, knee, BD.rThigh[0] + 0.3, BD.rThigh[1]), 1.2);
+    shadeShape(ctx, pants, limbPath(knee, ankle, BD.rShin[0], BD.rShin[1] - 0.4), 1.1);
+    const B = bootPaths(lerp(knee, ankle, 0.4), ankle, norm(ankle, toe), BD.foot + 0.5, BD.rFoot, BD.rShin[1] + 0.6);
+    shadeShape(ctx, boot, B.shaft, 1.1);
+    shadeShape(ctx, boot, B.foot, 1.0);
+    flatShape(ctx, back ? BC.chS : BC.chH, BC.o, B.cuff);                              // boot-top cuff
+    // separate heavy sole block: darker, flat bottom, heel + forefoot, ember welt above it
+    flatShape(ctx, BC.o, null, B.sole); flatShape(ctx, BC.o, null, B.toeSole);
     const d = norm(ankle, toe);
-    const down = V(-d.y, d.x).y > 0 ? V(-d.y, d.x) : V(d.y, -d.x);
+    const dn = perp(d).y > 0 ? perp(d) : V(-perp(d).x, -perp(d).y);
     ctx.fillStyle = back ? BC.irS : (glow ? BC.emberH : BC.ember);
-    fillCapsule(ctx, add(add(ankle, down, BD.rFoot - 1.2), d, -1.5), add(add(toe, down, BD.rFoot * 0.85 - 1.2), d, 0.5), 0.7, 0.7);
+    fillCapsule(ctx, add(add(ankle, dn, BD.rFoot - 2.4), d, -2.6), add(add(ankle, dn, BD.rFoot - 2.6), d, BD.foot - 0.5), 0.55, 0.55);
   }
 
   function bromArm(ctx, A, fist, back, glow) {
     const [sh, el, wr] = A;
-    shade(ctx, back ? BRr.skinB : BRr.skin, capS(ctx, sh, el, BD.rUarm[0], BD.rUarm[1]));
-    shade(ctx, back ? BRr.chB : BRr.ch, capS(ctx, el, wr, BD.rFarm[0], BD.rFarm[1]));
-    // ember seams on bracer
-    const d = norm(el, wr), n = V(-d.y, d.x);
+    const d = norm(el, wr), n = perp(d);
+    // thick bare upper arm with a short iron-red sleeve and a clear cuff break
+    shadeShape(ctx, back ? BRr.skinB : BRr.skin, limbPath(sh, el, BD.rUarm[0] + 0.4, BD.rUarm[1]), 1.2);
+    const cuffAt = lerp(sh, el, 0.42), ud = norm(sh, el), un = perp(ud);
+    shadeShape(ctx, back ? { o: BC.o, s: BC.pS, b: BC.irS, h: BC.ir } : BRr.torso, shapePath([
+      { ...add(sh, un, BD.rUarm[0] + 1.6), s: false }, { ...add(cuffAt, un, BD.rUarm[0] + 1.2), s: true },
+      { ...add(cuffAt, un, -(BD.rUarm[0] + 1.2)), s: true }, { ...add(sh, un, -(BD.rUarm[0] + 1.6)), s: false },
+      { ...add(sh, ud, -(BD.rUarm[0] + 1.4)), s: false },
+    ]), 1.0);
+    flatShape(ctx, back ? BC.pS : BC.irS, BC.o, shapePath([
+      { ...add(cuffAt, un, BD.rUarm[0] + 1.3), s: true }, { ...add(add(cuffAt, ud, 1.8), un, BD.rUarm[0] + 1.0), s: true },
+      { ...add(add(cuffAt, ud, 1.8), un, -(BD.rUarm[0] + 1.0)), s: true }, { ...add(cuffAt, un, -(BD.rUarm[0] + 1.3)), s: true },
+    ]));
+    // wrapped forearm gauntlet: flares toward the wrist, wrap bands + ember seam
+    shadeShape(ctx, back ? BRr.chB : BRr.ch, limbPath(el, wr, BD.rFarm[0], BD.rFarm[1] + 0.3), 1.1);
+    ctx.fillStyle = back ? BC.chS : BC.chD;
+    for (const t of [0.35, 0.62]) fillCapsule(ctx, add(lerp(el, wr, t), n, -(BD.rFarm[1] - 0.4)), add(lerp(el, wr, t + 0.06), n, BD.rFarm[1] - 0.4), 0.55, 0.55);
     ctx.fillStyle = back ? BC.irS : (glow ? BC.emberH : BC.ember);
-    fillCapsule(ctx, add(lerp(el, wr, 0.3), n, 0), add(lerp(el, wr, 0.85), n, 0), 0.65, 0.65);
-    fillCapsule(ctx, add(lerp(el, wr, 0.55), n, -3), add(lerp(el, wr, 0.55), n, 3), 0.6, 0.6);
-    shade(ctx, back ? BRr.chB : BRr.ch, circS(ctx, fist, BD.rFist));
-    // knuckle seam
+    fillCapsule(ctx, add(lerp(el, wr, 0.22), n, 0.6), add(lerp(el, wr, 0.9), n, 0.6), 0.6, 0.6);
+    // heavy glove with thumb bump + ember knuckle seam
+    const H = fistPaths(wr, d, 1.6);
+    shadeShape(ctx, back ? BRr.chB : BRr.ch, H.body, 1.0);
     ctx.fillStyle = back ? BC.irS : (glow ? BC.emberH : BC.ember);
-    const k = add(fist, d, BD.rFist - 2.2);
-    fillCapsule(ctx, add(k, n, -2.6), add(k, n, 2.6), 0.7, 0.7);
+    fillCapsule(ctx, H.S(2.9, 2.2), H.S(2.9, -2.2), 0.65, 0.65);
   }
 
   function bromTorso(ctx, J, glow) {
-    const u = J.up, f = J.fw;
-    // trapezius slab
-    shade(ctx, BRr.skin, ellS(ctx, add(J.neck, u, -3), 12, 5.5, J.t * R));
-    shade(ctx, BRr.torso, torsoS(ctx, J.hip, J.t, J.tl, BD.torsoF, BD.torsoB));
-    // plate seams (heated metal) clipped to torso
-    ctx.save();
-    ctx.beginPath(); window.SH.torsoPts(J.hip, J.t, J.tl, BD.torsoF, BD.torsoB, -1.2).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-    ctx.closePath(); ctx.clip();
-    ctx.fillStyle = glow ? BC.emberH : BC.ember;
-    fillCapsule(ctx, add(add(J.hip, u, J.tl * 0.46), f, -16), add(add(J.hip, u, J.tl * 0.46), f, 16), 0.6, 0.6);
-    fillCapsule(ctx, add(add(J.hip, u, J.tl * 0.46), f, 4), add(add(J.hip, u, J.tl * 0.95), f, 5), 0.6, 0.6);
-    ctx.fillStyle = BC.irHH;
-    fillCapsule(ctx, add(add(J.hip, u, J.tl * 0.88), f, -8), add(add(J.hip, u, J.tl * 0.8), f, 10), 0.7, 0.7);
-    // charcoal harness strap (shoulder to hip)
-    ctx.fillStyle = BC.o;
-    fillCapsule(ctx, add(add(J.hip, u, J.tl + 1), f, 9), add(add(J.hip, u, 4), f, -11), 3.6, 3.6);
-    ctx.fillStyle = BC.ch;
-    fillCapsule(ctx, add(add(J.hip, u, J.tl + 1), f, 9), add(add(J.hip, u, 4), f, -11), 2.5, 2.5);
-    ctx.fillStyle = BC.chH;
-    fillCapsule(ctx, add(add(J.hip, u, J.tl + 1), f, 8.2), add(add(J.hip, u, 4.5), f, -11.8), 0.6, 0.6);
-    ctx.restore();
+    const T = frameAt(J.hip, J.fw, J.up), L = J.tl;
+    const seam = glow ? BC.emberH : BC.ember;
+    // trapezius slab behind the collar line
+    shadeShape(ctx, BRr.skin, shapePath([T(-11, L - 2), T(-6, L + 4.5), T(6, L + 4.5), T(11, L - 2), T(0, L - 6)]), 1.0);
+    // iron-red work shirt: slab shoulders, slight waist taper, squared hem
+    shadeShape(ctx, BRr.torso, shapePath([
+      T(-8.5, L + 2.6), T(-14.6, L - 2.4), T(-15.2, L * 0.7), T(-12.0, L * 0.4), T(-12.8, 2.0), T(-12.4, -1.6, 1),
+      T(12.8, -1.6, 1), T(13.4, 2.0), T(12.6, L * 0.4), T(16.6, L * 0.72), T(15.4, L - 2), T(9.0, L + 2.6),
+    ]), 1.3);
+    // forge apron hanging from the belt over the front thigh, with a centre split
+    shadeShape(ctx, BRr.ch, shapePath([
+      T(1.5, 3.2, 1), T(13.6, 3.2, 1), T(17.6, -12.0, 1), T(10.4, -14.4, 1), T(8.4, -9.0, 1), T(6.0, -14.6, 1), T(0.2, -12.4, 1),
+    ]), 1.0);
+    ctx.fillStyle = seam; fillCapsule(ctx, T(16.4, -11.2), T(10.6, -13.2), 0.5, 0.5);
+    // asymmetric chest-guard: thick plate across the upper chest that rides up into a front pauldron
+    const plate = shapePath([
+      T(-14.6, L * 0.5, 1), T(-18.6, L * 0.56, 1), T(-18.8, L - 0.6, 1), T(-12.4, L + 2.8), T(-6.0, L + 2.6), T(2.0, L + 2.4), T(5.0, L + 5.6, 1),
+      T(12.4, L + 7.4), T(19.0, L + 2.6), T(20.6, L - 6.2, 1), T(16.2, L * 0.6, 1), T(8.0, L * 0.5, 1), T(-2.0, L * 0.48),
+    ]);
+    shadeShape(ctx, { o: BC.o, s: BC.ir, b: BC.irH, h: BC.irHH }, plate, 1.2);
+    // ember seams run along the plate's lower edge and the pauldron rim (not floating mid-panel)
+    ctx.fillStyle = seam;
+    fillCapsule(ctx, T(-17.6, L * 0.57 + 1.0), T(-17.8, L - 1.4), 0.55, 0.55);
+    const edge = [T(-17.6, L * 0.57 + 1.0), T(-14.0, L * 0.52 + 1.2), T(-2.0, L * 0.49 + 1.2), T(8.0, L * 0.51 + 1.2), T(15.0, L * 0.63 + 1.0), T(17.0, L - 4.8)];
+    for (let k = 0; k < edge.length - 1; k++) fillCapsule(ctx, edge[k], edge[k + 1], 0.55, 0.55);
+    fillCapsule(ctx, T(6.4, L + 4.6), T(12.4, L + 6.0), 0.5, 0.5);
+    fillCapsule(ctx, T(12.4, L + 6.0), T(18.4, L + 1.8), 0.5, 0.5);
+    fillCapsule(ctx, T(18.4, L + 1.8), T(19.4, L - 5.0), 0.5, 0.5);
+    ctx.fillStyle = BC.chH; fillCircle(ctx, T(-9, L - 1.4), 0.9); fillCircle(ctx, T(3, L + 0.4), 0.9); fillCircle(ctx, T(13.6, L - 1), 0.9);
     // belt + ember buckle
-    ctx.fillStyle = BC.o; fillCapsule(ctx, add(add(J.hip, u, 2.5), f, -13), add(add(J.hip, u, 2.5), f, 13.5), 3.1, 3.1);
-    ctx.fillStyle = BC.ch; fillCapsule(ctx, add(add(J.hip, u, 2.7), f, -12.2), add(add(J.hip, u, 2.7), f, 12.8), 2.1, 2.1);
-    ctx.fillStyle = BC.o; fillCircle(ctx, add(add(J.hip, u, 2.7), f, 8), 3);
-    ctx.fillStyle = glow ? BC.emberH : BC.ember; fillCircle(ctx, add(add(J.hip, u, 2.7), f, 8), 1.8);
+    ctx.fillStyle = BC.o; fillCapsule(ctx, T(-13, 2.5), T(13.5, 2.5), 3.1, 3.1);
+    ctx.fillStyle = BC.ch; fillCapsule(ctx, T(-12.2, 2.7), T(12.8, 2.7), 2.1, 2.1);
+    ctx.fillStyle = BC.o; fillCircle(ctx, T(8, 2.7), 3);
+    ctx.fillStyle = seam; fillCircle(ctx, T(8, 2.7), 1.8);
+  }
+
+  /** forge pauldron: a domed shoulder guard drawn OVER the front arm so it shows in silhouette */
+  function bromPauldron(ctx, J, glow) {
+    const Pd = frameAt(add(J.shF, J.up, 1.0), J.fw, J.up);
+    shadeShape(ctx, { o: BC.o, s: BC.ir, b: BC.irH, h: BC.irHH }, shapePath([
+      Pd(-6.6, 0.6), Pd(-5.0, 7.0), Pd(1.6, 9.6), Pd(9.6, 8.2), Pd(15.2, 3.0, 1), Pd(14.4, -5.6, 1),
+      Pd(9.0, -2.6), Pd(4.4, -4.6, 1), Pd(0.0, -2.8), Pd(-4.8, -2.4),
+    ]), 1.1);
+    ctx.fillStyle = glow ? BC.emberH : BC.ember;
+    fillCapsule(ctx, Pd(13.8, -4.6), Pd(9.0, -1.6), 0.55, 0.55);
+    fillCapsule(ctx, Pd(9.0, -1.6), Pd(4.6, -3.6), 0.55, 0.55);
+    fillCapsule(ctx, Pd(4.6, -3.6), Pd(0.2, -1.8), 0.55, 0.55);
+    ctx.fillStyle = BC.chH; fillCircle(ctx, Pd(2, 5.6), 0.9); fillCircle(ctx, Pd(8.6, 4.6), 0.9);
   }
 
   function bromHead(ctx, J) {
-    const c = J.head, a = J.ht * R, u = upv(J.ht), f = fwv(J.ht);
-    shade(ctx, BRr.skin, capS(ctx, J.neck, lerp(J.neck, c, 0.6), 7, 6.5));
-    shade(ctx, BRr.skin, ellS(ctx, c, 7.6, 8.2, a));
+    const Hd = frameAt(J.head, fwv(J.ht), upv(J.ht));
+    shadeShape(ctx, BRr.skin, limbPath(J.neck, Hd(0, -4), 7, 6.4), 1.0);
+    // bald skull profile with a protruding brow ridge: a real notch in the silhouette
+    shadeShape(ctx, BRr.skin, shapePath([
+      Hd(-7.4, 1), Hd(-6.6, 5.6), Hd(-3, 8.4), Hd(1.6, 8.4), Hd(5.2, 6.2), Hd(6.6, 3.0),
+      Hd(8.8, 1.6, 1), Hd(7.2, -0.1, 1), Hd(6.8, -1.2), Hd(8.2, -2.6, 1), Hd(7.0, -3.8),
+      Hd(1, -9.6), Hd(-3, -7.4), Hd(-6.6, -4),
+    ]), 1.0);
+    // brow-ridge shadow under the ridge
+    flatShape(ctx, BC.skinS, null, shapePath([Hd(3.4, 1.2, 1), Hd(8.4, 1.4, 1), Hd(7.0, 0.0, 1), Hd(3.6, 0.2, 1)]));
     // ear
-    ctx.fillStyle = BC.skinS; fillEllipse(ctx, add(add(c, f, -1.6), u, 0), 1.6, 2.4, a);
-    // beard
-    shade(ctx, BRr.beard, ellS(ctx, add(add(c, u, -4.4), f, 1.6), 6.6, 4.6, a));
-    // heavy brow + eye
-    ctx.fillStyle = BC.o; fillCapsule(ctx, add(add(c, u, 1.6), f, 2.4), add(add(c, u, 1.4), f, 6.6), 1.0, 1.0);
-    ctx.fillStyle = BC.skinS; fillCapsule(ctx, add(add(c, u, 0.5), f, 2.6), add(add(c, u, 0.4), f, 6.4), 0.6, 0.6);
-    ctx.fillStyle = BC.o; fillCapsule(ctx, add(add(c, u, -2.2), f, -2.2), add(add(c, u, -8.2), f, 3.6), 0.6, 0.6);
-    const eye = add(add(c, f, 5.0), u, 0.1);
+    ctx.fillStyle = BC.skinS; fillEllipse(ctx, Hd(-1.6, 0), 1.6, 2.4, J.ht * R);
+    // squared beard block covering jaw and chin
+    shadeShape(ctx, BRr.beard, shapePath([
+      Hd(6.9, -3.4, 1), Hd(8.0, -6.4), Hd(5.6, -10.0, 1), Hd(0.6, -10.2, 1), Hd(-3.0, -7.2), Hd(-1.6, -3.4, 1), Hd(3.0, -2.6),
+    ]), 0.9);
+    const eye = Hd(6.0, -0.9);
     ctx.fillStyle = BC.emberH; ctx.fillRect(Math.round(eye.x), Math.round(eye.y), 1, 1);
     ctx.fillStyle = BC.o; ctx.fillRect(Math.round(eye.x) - 1, Math.round(eye.y), 1, 1);
-    // scalp highlight
-    ctx.fillStyle = BC.skinH; fillEllipse(ctx, add(add(c, u, 5.2), f, -1), 2.6, 1.2, a);
+    ctx.fillStyle = BC.skinH; fillEllipse(ctx, Hd(-1, 5.4), 2.8, 1.2, J.ht * R);
   }
 
   function emberFlecks(ctx, c, n, seed, spread) {
@@ -340,10 +447,11 @@
     const J = rig(P, BD);
     bromArm(ctx, J.armB, J.fistB, true, P.glow);
     bromLeg(ctx, J.legB, J.toeB, true, P.glow);
-    bromTorso(ctx, J, P.glow);
     bromLeg(ctx, J.legF, J.toeF, false, P.glow);
+    bromTorso(ctx, J, P.glow);   // apron + plate overlap the tops of both legs
     bromHead(ctx, J);
     bromArm(ctx, J.armF, J.fistF, false, P.glow);
+    bromPauldron(ctx, J, P.glow);
     if (P.glow) emberFlecks(ctx, V(J.hip.x, 120), 10, 300 + i, 22);
   }
 
